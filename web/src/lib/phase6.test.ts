@@ -25,3 +25,18 @@ describe('languages', () => {
     expect(translate('en', 'Discover')).toBe('Discover')
   })
 })
+
+describe('break-test round 1 fixes', () => {
+  it('csv: formulas are neutralised, numbers untouched', async () => {
+    const { toCsv } = await import('./money')
+    expect(toCsv([['=HYPERLINK("http://x","pay")', -120, '+91 call', '@sum']])).toBe(`"'=HYPERLINK(""http://x"",""pay"")","-120","'+91 call","'@sum"`)
+  })
+  it('outbox: a damaged queue does not crash the app', async () => {
+    const store: Record<string, string> = { 'pp-outbox': '{oops' }
+    globalThis.localStorage = { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => { store[k] = v } } as Storage
+    const { pending } = await import('./outbox')
+    expect(pending()).toEqual([])
+    store['pp-outbox'] = JSON.stringify([{ id: 'a', fn: 'add_expense', args: {} }, null, { fn: 'drop_tables' }])
+    expect(pending()).toHaveLength(1)
+  })
+})

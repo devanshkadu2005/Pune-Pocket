@@ -4,7 +4,14 @@ import { supabase } from './supabase'
 const KEY = 'pp-outbox'
 type Job = { id: string; fn: 'add_expense'; args: Record<string, unknown> }
 
-export const pending = (): Job[] => JSON.parse(localStorage.getItem(KEY) ?? '[]')
+export function pending(): Job[] {
+  try {
+    const jobs = JSON.parse(localStorage.getItem(KEY) ?? '[]')
+    return Array.isArray(jobs) ? jobs.filter((j) => j?.id && j.fn === 'add_expense' && j.args) : []
+  } catch {
+    return []   // a damaged queue must not stop the app opening
+  }
+}
 const save = (jobs: Job[]) => localStorage.setItem(KEY, JSON.stringify(jobs))
 
 /** True when the request never reached the server (offline, DNS, server down): safe to queue and retry. */

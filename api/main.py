@@ -5,13 +5,21 @@ import time
 
 import httpx
 
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from pocket import group, learn, money, outing, planner, push, transport
 
 app = FastAPI(title="Pune Pocket logic service")
+
+
+@app.exception_handler(RequestValidationError)
+async def bad_request(_: Request, e: RequestValidationError):
+    """422 that says which field is wrong without echoing the input back (NaN in the echo crashed the default handler)."""
+    return JSONResponse({"detail": [{"loc": x.get("loc"), "msg": x.get("msg")} for x in e.errors()]}, status_code=422)
 app.add_middleware(CORSMiddleware, allow_methods=["*"], allow_headers=["*"],
                    allow_origins=os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173").split(","))
 ORS_KEY = os.environ.get("ORS_API_KEY") or None
@@ -32,7 +40,11 @@ def health():
     return {"ok": True}
 
 
-class MixIn(BaseModel):
+class In(BaseModel):
+    model_config = ConfigDict(allow_inf_nan=False)   # NaN/Infinity in a request crashed the maths (500); now a 422
+
+
+class MixIn(In):
     people: int
     cost: dict[str, float]
 
@@ -42,7 +54,7 @@ def vehicle_mix(b: MixIn):
     return group.vehicle_mix(b.people, b.cost)
 
 
-class RiskIn(BaseModel):
+class RiskIn(In):
     trip_minutes: list[float]
     minutes_left: float
 
@@ -53,7 +65,7 @@ def late_risk(b: RiskIn):
     return {"risk": risk, "level": level}
 
 
-class ZoneIn(BaseModel):
+class ZoneIn(In):
     minutes_to_curfew: float
     buffer: float = 15
     stay: float
@@ -64,8 +76,8 @@ def curfew_zone(b: ZoneIn):
     return {"one_way_minutes": transport.one_way_limit(b.minutes_to_curfew, b.buffer, b.stay)}
 
 
-class SettleIn(BaseModel):
-    balance: dict[str, float]
+class SettleIn(In):
+    balance: dict[str, float] = Field(max_length=100)   # a group, not a city: 20,000 people hung the server
 
 
 @app.post("/settle")
@@ -73,7 +85,7 @@ def settle(b: SettleIn):
     return [{"from": d, "to": c, "amount": a} for d, c, a in money.settle(b.balance)]
 
 
-class PlanIn(BaseModel):
+class PlanIn(In):
     places: list[dict]          # {id, value, stay, cost, opens, closes, tags, walk_m?}; times = minutes after midnight
     travel: dict[str, dict[str, float]]
     budget: float
@@ -90,7 +102,7 @@ def make_plan(b: PlanIn):
     return {"stops": [p["id"] for p in stops], "home_at": home}
 
 
-class ReachIn(BaseModel):
+class ReachIn(In):
     places: list[dict]
     there_min: dict[str, float]
     back_p90_min: dict[str, float]
@@ -104,7 +116,7 @@ def reachable(b: ReachIn):
     return [p["id"] for p in planner.reachable(b.places, b.there_min, b.back_p90_min, b.now, b.curfew, b.buffer)]
 
 
-class TransportIn(BaseModel):
+class TransportIn(In):
     people: int
     km: float
     models: dict[str, dict[str, float]]
@@ -118,13 +130,13 @@ def transport_options(b: TransportIn):
     return transport.group_options(b.people, b.km, b.models, b.rain, b.night, b.metro)
 
 
-class Hours(BaseModel):
+class Hours(In):
     weekday: int = Field(ge=0, le=6)
     opens: str
     closes: str
 
 
-class PlaceIn(BaseModel):
+class PlaceIn(In):
     id: int
     name: str
     lat: float = Field(ge=-90, le=90)
@@ -135,7 +147,7 @@ class PlaceIn(BaseModel):
     hours: list[Hours] = []
 
 
-class CurfewMapIn(BaseModel):
+class CurfewMapIn(In):
     origin: tuple[float, float]
     places: list[PlaceIn] = Field(max_length=200)
     now_min: float = Field(ge=0, le=48 * 60)
@@ -151,7 +163,7 @@ def curfew_map(b: CurfewMapIn):
                              b.stay, b.people, b.rain, ORS_KEY)
 
 
-class OutingIn(BaseModel):
+class OutingIn(In):
     origin: tuple[float, float]
     places: list[PlaceIn] = Field(max_length=200)
     winner_id: int
@@ -175,7 +187,7 @@ def plan_outing(b: OutingIn):
         raise HTTPException(422, str(e))
 
 
-class GuardianIn(BaseModel):
+class GuardianIn(In):
     here: tuple[float, float]
     hostel: tuple[float, float]
     now_min: float = Field(ge=0, le=48 * 60)
@@ -236,6 +248,16 @@ def picks(authorization: str = Header()):
     return {"place_ids": ids, "basis": basis}
 
 
+def _owes_money(uid: str, authorization: str) -> bool:
+    """Same rule as the database's hand_over_on_delete: any open balance in any group blocks deletion. Asked as the user."""
+    h = {"apikey": SERVICE_KEY, "Authorization": authorization}
+    for g in httpx.post(f"{SUPABASE_URL}/rest/v1/rpc/my_groups", headers=h, json={}, timeout=10).json():
+        r = httpx.post(f"{SUPABASE_URL}/rest/v1/rpc/group_balances", headers=h, json={"gid": g["id"]}, timeout=10)
+        if any(b["user_id"] == uid and abs(float(b["net"])) >= 0.01 for b in r.json()):
+            return True
+    return False
+
+
 @app.post("/account/delete")
 def delete_account(authorization: str = Header()):
     """F35: delete the caller's account and data. Supabase only allows this with the service key, so it lives here."""
@@ -246,5 +268,7 @@ def delete_account(authorization: str = Header()):
         raise HTTPException(401, "Sign in again to delete your account")
     r = httpx.delete(f"{SUPABASE_URL}/auth/v1/admin/users/{uid}", headers=headers, timeout=15)
     if r.status_code >= 400:
-        raise HTTPException(409, "Settle up first: you still owe or are owed money in a group.")
+        if _owes_money(uid, authorization):
+            raise HTTPException(409, "Settle up first: you still owe or are owed money in a group.")
+        raise HTTPException(502, "Couldn't delete your account just now. Try again in a minute.")
     return {"deleted": True}

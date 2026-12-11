@@ -86,8 +86,12 @@ export function itemWeights(items: { price: number; users: string[] }[]): Record
 export const inr = (x: number) => `₹${x.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
 
 /** CSV for F26 export; quotes every cell so commas in descriptions are safe. */
+/** A typed description like =HYPERLINK(...) would run as a formula in Excel/Sheets: text starting with = + - @ gets a ' first. */
 export const toCsv = (rows: (string | number)[][]) =>
-  rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+  rows.map((r) => r.map((c) => {
+    const t = typeof c === 'string' && /^[=+\-@\t\r]/.test(c) ? `'${c}` : String(c)
+    return `"${t.replace(/"/g, '""')}"`
+  }).join(',')).join('\n')
 
 /** Bill total from a scan: the printed total when there is one, else items + tax/service − discount. */
 export function billTotal(items: [string, number][], extras: Record<string, number>): number {

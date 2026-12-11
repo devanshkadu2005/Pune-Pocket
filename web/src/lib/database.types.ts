@@ -163,14 +163,14 @@ isOneToOne: false
                   ]
                 },"expenses": {
                   Row: {
-                    "amount": number,"category": string | null,"created_at": string,"created_by": string | null,"description": string | null,"group_id": string,"id": string,"payer": string | null,"receipt_path": string | null,"room_id": string | null
+                    "amount": number,"category": string | null,"client_id": string | null,"created_at": string,"created_by": string | null,"description": string | null,"group_id": string,"id": string,"payer": string | null,"receipt_path": string | null,"room_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"category"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"group_id": string,"id"?: string,"payer"?: string | null,"receipt_path"?: string | null,"room_id"?: string | null
+                    "amount": number,"category"?: string | null,"client_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"group_id": string,"id"?: string,"payer"?: string | null,"receipt_path"?: string | null,"room_id"?: string | null
                   }
                   Update: {
-                    "amount"?: number,"category"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"group_id"?: string,"id"?: string,"payer"?: string | null,"receipt_path"?: string | null,"room_id"?: string | null
+                    "amount"?: number,"category"?: string | null,"client_id"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"group_id"?: string,"id"?: string,"payer"?: string | null,"receipt_path"?: string | null,"room_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -634,7 +634,7 @@ isOneToOne: false
           }
           Functions: {
             "add_expense":
-{ Args: { "p_amount": number,"p_category": string,"p_description": string,"p_group": string,"p_items"?: Json,"p_people": Json,"p_room": string }; Returns: string
+{ Args: { "p_amount": number,"p_category": string,"p_client_id"?: string,"p_description": string,"p_group": string,"p_items"?: Json,"p_people": Json,"p_room": string }; Returns: string
                            },
 "close_vote":
 { Args: { "rid": string }; Returns: number

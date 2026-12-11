@@ -326,7 +326,8 @@ set role authenticated;
 -- F29 crowd: one report per place per 30 min; averages by hour; no back-dating
 do $$ begin
   insert into crowd_reports(place_id, busy, at) values (4, 4, '2000-01-01');
-  assert (select count(*) from crowd_reports) = 0, 'reports are not readable one by one';
+  assert (select count(*) from crowd_reports) = 1, 'I can read my own report';
+  assert jsonb_array_length(export_my_data()->'crowd_reports') = 1, 'and it is in my data export';
   assert (select hour from crowd_by_hour(4, extract(dow from now() at time zone 'Asia/Kolkata')::int)) = extract(hour from now() at time zone 'Asia/Kolkata'), 'no back-dating';
   begin insert into crowd_reports(place_id, busy) values (4, 5); assert false, 'rate limit';
   exception when raise_exception then null; end;
@@ -337,6 +338,7 @@ insert into reviews(place_id, rating, tip) values (4, 5, 'Get the misal before 8
 set request.jwt.sub = '00000000-0000-0000-0000-00000000000b';
 do $$ begin
   assert (select count(*) from reviews) = 0, 'others cannot read unapproved reviews';
+  assert (select count(*) from crowd_reports) = 0, 'others cannot read my crowd reports one by one';
   assert (select count(*) from place_tips(4)) = 0, 'unapproved tips hidden';
   update reviews set approved = true;
   begin insert into reviews(place_id, rating, approved) values (4, 1, true); assert false, 'cannot self-approve';

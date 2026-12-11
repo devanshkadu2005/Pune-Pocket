@@ -28,3 +28,12 @@ def test_report_never_invents_numbers(tmp_path, monkeypatch):
     monkeypatch.delenv("SUPABASE_URL", raising=False)
     text = evaluate.report(tmp_path)
     assert text.count("Not measured yet") == 7 and "Settle-up" in text, "every data-less row says so"
+
+
+def test_api_rejects_nan_and_huge_groups_without_crashing():
+    from fastapi.testclient import TestClient
+    from main import app
+    c = TestClient(app)
+    r = c.post("/vehicle-mix", content=b'{"people": NaN, "budget": Infinity}', headers={"Content-Type": "application/json"})
+    assert r.status_code == 422 and "NaN" not in r.text
+    assert c.post("/settle", json={"balance": {f"u{i}": 0 for i in range(101)}}).status_code == 422

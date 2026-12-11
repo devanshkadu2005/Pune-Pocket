@@ -116,6 +116,7 @@ export function AddExpense({ groupId, roomId, members, userId, onAdded }: {
       // p_room null = not tied to one outing (the SQL accepts it; generated types do not know)
       p_group: groupId, p_room: roomId as string, p_amount: amt, p_description: desc.slice(0, 120), p_category: category,
       p_people: people, p_items: mode === 'items' ? items : [],
+      p_client_id: crypto.randomUUID(),   // a retry of this same save (lost reply, outbox) is stored once
     }
     const { error } = navigator.onLine ? await supabase.rpc('add_expense', args) : { error: { message: 'offline' } }
     setBusy(false)
