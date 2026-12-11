@@ -24,6 +24,8 @@ cd web && npm install && npm run dev          # copy .env.example to .env.local 
 npx supabase start                            # applies migrations + seed.sql
 python supabase/tests/live_rls.py             # RLS checks through real Supabase login + REST
 sh supabase/tests/run.sh                      # same checks on a throwaway PostGIS (used in CI)
+python supabase/tests/demo_friends.py join <room_id>   # 2 test friends join + enter budgets
+python supabase/tests/demo_friends.py vote <room_id>   # they vote once voting is open
 npx supabase stop                             # free the memory when done
 ```
 

@@ -1,12 +1,38 @@
+import { useEffect, useState } from 'react'
+import type { Session } from '@supabase/supabase-js'
 import { Button } from '@/components/ui/button'
+import { supabase } from '@/lib/supabase'
+import { useRoute } from '@/lib/route'
+import Login from '@/screens/Login'
+import Home from '@/screens/Home'
+import RoomScreen from '@/screens/Room'
+import Discover from '@/screens/Discover'
 
-// App shell only. Screens arrive in Phase 2 (rooms, preferences, voting).
 export default function App() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const route = useRoute()
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  if (session === undefined) return <p className="p-6 text-muted-foreground">Loading…</p>
+  if (!session) return <Login />
+
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col gap-4 p-6">
-      <h1 className="text-2xl font-bold">Pune Pocket</h1>
-      <p className="text-muted-foreground">Plan the outing together, get back before curfew, split the bill.</p>
-      <Button size="lg" disabled>New outing (Phase 2)</Button>
-    </main>
+    <div className="mx-auto min-h-dvh max-w-md">
+      <nav className="flex items-center gap-1 border-b px-4 py-2">
+        <a href="#/" className="mr-auto font-bold">Pune Pocket</a>
+        <Button variant="ghost" size="sm" asChild><a href="#/discover">Discover</a></Button>
+        <Button variant="ghost" size="sm" onClick={() => supabase.auth.signOut()}>Sign out</Button>
+      </nav>
+      <main className="flex flex-col gap-4 p-4">
+        {route.name === 'room' ? <RoomScreen id={route.id} userId={session.user.id} />
+          : route.name === 'discover' ? <Discover />
+          : <Home userId={session.user.id} />}
+      </main>
+    </div>
   )
 }

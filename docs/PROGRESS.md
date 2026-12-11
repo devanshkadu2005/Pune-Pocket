@@ -43,7 +43,29 @@ Bugs found and fixed while finishing Phase 0:
 - Joining a room or a group failed with "new row violates row-level security" (the membership row couldn't be read back in the same statement). Fixed in `rm_read` / `gm_read`.
 - No profile row was created at signup, so no one could join a room. Added trigger (migration 0002).
 
-## Phases 2–7: not started (UI, map, PWA, push, i18n, admin, evaluation)
+## Phase 2 — plan together: COMPLETE
+
+Walked through in the browser at phone size (375×812) on the local stack, with two scripted friends
+(`supabase/tests/demo_friends.py`). Result matched the plan's story: 3 people → "Plan for ₹400–500 each", FC Road won 4–3–2.
+
+| Feature | State | Evidence |
+| --- | --- | --- |
+| F1 group rooms: create, WhatsApp link, QR code, join from link, live member list (Realtime) | done | browser walk-through; joins from other phones appeared without reload; `live_rls.py` |
+| F1 login | email + password done; **Google button built but not set up** (needs a Google OAuth client ID in Supabase) | browser |
+| F2 hidden budgets: private form, range only at 3+ budgets | done | browser + both RLS suites |
+| F3 preferences: food, mood, walking limit (private) | done (planner uses them from Phase 3) | browser |
+| F4 group voting: organiser shortlists 2–6 places, everyone ranks, Borda in DB, ballots private, ties → cheaper, organiser closes (or any member after deadline), no votes after close | done | browser + `rls_test.sql` + `live_rls.py` |
+| F6 hostel profile: pick hostel, curfew pre-fills the outing, organiser can change it (late pass) | done (hostel itself is a placeholder) | browser |
+| F13 discovery: mood filter, "open now" (incl. past-midnight hours), unverified badge, discount/best-time fields | done; **no photos yet** (none collected) and no verified hours in seed | `phase2.test.ts`, browser with temporary hours |
+| F14 events board: upcoming only | done; events are added by SQL/dashboard until the admin panel (Phase 6) | browser with temporary events |
+
+Found and fixed during the checks: checkboxes had no accessible names; room briefly showed "0 of 0 voted" while loading;
+dates were US-format (now `14 Dec 2026, 6:30 pm`).
+
+Not verified: live "someone voted / saved prefs" broadcast between two real phones (scripted friends don't send it;
+joins and status changes were verified live).
+
+## Phases 3–7: not started (planner + map, guardian, money screens, PWA, push, i18n, admin, evaluation)
 
 Not real yet: no fare/travel-time/metro/OCR data collected — no model output may go in the report.
 

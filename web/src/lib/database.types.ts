@@ -1,0 +1,708 @@
+
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+
+export type Database = {
+  
+  "graphql_public": {
+          Tables: {
+            [_ in never]: never
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "graphql":
+{ Args: { "extensions"?: Json,"operationName"?: string,"query"?: string,"variables"?: Json }; Returns: Json
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        },"public": {
+          Tables: {
+            "bill_item_claims": {
+                  Row: {
+                    "item_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "item_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "item_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bill_item_claims_item_id_fkey"
+      columns: ["item_id"]
+isOneToOne: false
+      referencedRelation: "bill_items"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "bill_item_claims_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bill_items": {
+                  Row: {
+                    "expense_id": string,"id": string,"name": string,"price": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expense_id": string,"id"?: string,"name": string,"price": number
+                  }
+                  Update: {
+                    "expense_id"?: string,"id"?: string,"name"?: string,"price"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "bill_items_expense_id_fkey"
+      columns: ["expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"crowd_reports": {
+                  Row: {
+                    "at": string,"busy": number,"id": number,"place_id": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"busy": number,"id"?: number,"place_id": number
+                  }
+                  Update: {
+                    "at"?: string,"busy"?: number,"id"?: number,"place_id"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "crowd_reports_place_id_fkey"
+      columns: ["place_id"]
+isOneToOne: false
+      referencedRelation: "places"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"events": {
+                  Row: {
+                    "id": number,"link": string | null,"starts_at": string,"title": string,"venue": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: number,"link"?: string | null,"starts_at": string,"title": string,"venue"?: string | null
+                  }
+                  Update: {
+                    "id"?: number,"link"?: string | null,"starts_at"?: string,"title"?: string,"venue"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"expense_shares": {
+                  Row: {
+                    "expense_id": string,"share": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "expense_id": string,"share": number,"user_id": string
+                  }
+                  Update: {
+                    "expense_id"?: string,"share"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expense_shares_expense_id_fkey"
+      columns: ["expense_id"]
+isOneToOne: false
+      referencedRelation: "expenses"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expense_shares_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"expenses": {
+                  Row: {
+                    "amount": number,"category": string | null,"created_at": string,"description": string | null,"group_id": string,"id": string,"payer": string,"receipt_path": string | null,"room_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"category"?: string | null,"created_at"?: string,"description"?: string | null,"group_id": string,"id"?: string,"payer"?: string,"receipt_path"?: string | null,"room_id"?: string | null
+                  }
+                  Update: {
+                    "amount"?: number,"category"?: string | null,"created_at"?: string,"description"?: string | null,"group_id"?: string,"id"?: string,"payer"?: string,"receipt_path"?: string | null,"room_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "expenses_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expenses_payer_fkey"
+      columns: ["payer"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "expenses_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"fare_quotes": {
+                  Row: {
+                    "id": number,"km": number | null,"price": number,"quoted_at": string,"rainy": boolean,"route": string,"source": string,"vehicle": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: number,"km"?: number | null,"price": number,"quoted_at": string,"rainy"?: boolean,"route": string,"source"?: string,"vehicle": string
+                  }
+                  Update: {
+                    "id"?: number,"km"?: number | null,"price"?: number,"quoted_at"?: string,"rainy"?: boolean,"route"?: string,"source"?: string,"vehicle"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"group_members": {
+                  Row: {
+                    "group_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "group_id": string,"user_id": string
+                  }
+                  Update: {
+                    "group_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "group_members_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "group_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"groups": {
+                  Row: {
+                    "created_by": string,"id": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_by"?: string,"id"?: string,"name": string
+                  }
+                  Update: {
+                    "created_by"?: string,"id"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "groups_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"hostels": {
+                  Row: {
+                    "curfew": string,"gate": unknown,"id": number,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "curfew": string,"gate": unknown,"id"?: number,"name": string
+                  }
+                  Update: {
+                    "curfew"?: string,"gate"?: unknown,"id"?: number,"name"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"locations": {
+                  Row: {
+                    "at": string,"pos": unknown,"room_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"pos": unknown,"room_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "at"?: string,"pos"?: unknown,"room_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "locations_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "locations_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"place_hours": {
+                  Row: {
+                    "closes": string,"opens": string,"place_id": number,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "closes": string,"opens": string,"place_id": number,"weekday": number
+                  }
+                  Update: {
+                    "closes"?: string,"opens"?: string,"place_id"?: number,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "place_hours_place_id_fkey"
+      columns: ["place_id"]
+isOneToOne: false
+      referencedRelation: "places"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"places": {
+                  Row: {
+                    "best_time": string | null,"id": number,"loc": unknown,"name": string,"photos": (string)[],"price_max": number | null,"price_min": number | null,"student_discount": string | null,"tags": (string)[],"tips": string | null,"verified": boolean
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "best_time"?: string | null,"id"?: number,"loc": unknown,"name": string,"photos"?: (string)[],"price_max"?: number | null,"price_min"?: number | null,"student_discount"?: string | null,"tags"?: (string)[],"tips"?: string | null,"verified"?: boolean
+                  }
+                  Update: {
+                    "best_time"?: string | null,"id"?: number,"loc"?: unknown,"name"?: string,"photos"?: (string)[],"price_max"?: number | null,"price_min"?: number | null,"student_discount"?: string | null,"tags"?: (string)[],"tips"?: string | null,"verified"?: boolean
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"plans": {
+                  Row: {
+                    "id": string,"leave_by": string | null,"room_id": string,"stops": NonNullable<Json>,"vehicles": Json | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "id"?: string,"leave_by"?: string | null,"room_id": string,"stops": NonNullable<Json>,"vehicles"?: Json | null
+                  }
+                  Update: {
+                    "id"?: string,"leave_by"?: string | null,"room_id"?: string,"stops"?: NonNullable<Json>,"vehicles"?: Json | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "plans_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"private_prefs": {
+                  Row: {
+                    "budget": number,"food": string,"mood": string,"room_id": string,"user_id": string,"walk_limit_m": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "budget": number,"food": string,"mood": string,"room_id": string,"user_id"?: string,"walk_limit_m"?: number | null
+                  }
+                  Update: {
+                    "budget"?: number,"food"?: string,"mood"?: string,"room_id"?: string,"user_id"?: string,"walk_limit_m"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "private_prefs_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "private_prefs_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"profiles": {
+                  Row: {
+                    "emergency_contacts": NonNullable<Json>,"hostel_id": number | null,"id": string,"is_admin": boolean,"language": string,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "emergency_contacts"?: NonNullable<Json>,"hostel_id"?: number | null,"id": string,"is_admin"?: boolean,"language"?: string,"name"?: string
+                  }
+                  Update: {
+                    "emergency_contacts"?: NonNullable<Json>,"hostel_id"?: number | null,"id"?: string,"is_admin"?: boolean,"language"?: string,"name"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "profiles_hostel_id_fkey"
+      columns: ["hostel_id"]
+isOneToOne: false
+      referencedRelation: "hostels"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"push_subscriptions": {
+                  Row: {
+                    "endpoint": string,"id": number,"keys": NonNullable<Json>,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "endpoint": string,"id"?: number,"keys": NonNullable<Json>,"user_id"?: string
+                  }
+                  Update: {
+                    "endpoint"?: string,"id"?: number,"keys"?: NonNullable<Json>,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "push_subscriptions_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"reviews": {
+                  Row: {
+                    "approved": boolean,"id": number,"place_id": number,"rating": number,"tip": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "approved"?: boolean,"id"?: number,"place_id": number,"rating": number,"tip"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "approved"?: boolean,"id"?: number,"place_id"?: number,"rating"?: number,"tip"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reviews_place_id_fkey"
+      columns: ["place_id"]
+isOneToOne: false
+      referencedRelation: "places"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reviews_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"room_members": {
+                  Row: {
+                    "checked_in_at": string | null,"joined_at": string,"room_id": string,"shares_location": boolean,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checked_in_at"?: string | null,"joined_at"?: string,"room_id": string,"shares_location"?: boolean,"user_id": string
+                  }
+                  Update: {
+                    "checked_in_at"?: string | null,"joined_at"?: string,"room_id"?: string,"shares_location"?: boolean,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "room_members_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "room_members_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"rooms": {
+                  Row: {
+                    "chosen_plan": string | null,"curfew": string,"group_id": string | null,"id": string,"organiser": string,"outing_date": string,"shortlist": (number)[],"status": string,"title": string,"vote_deadline": string | null,"winner_place": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "chosen_plan"?: string | null,"curfew"?: string,"group_id"?: string | null,"id"?: string,"organiser"?: string,"outing_date"?: string,"shortlist"?: (number)[],"status"?: string,"title"?: string,"vote_deadline"?: string | null,"winner_place"?: number | null
+                  }
+                  Update: {
+                    "chosen_plan"?: string | null,"curfew"?: string,"group_id"?: string | null,"id"?: string,"organiser"?: string,"outing_date"?: string,"shortlist"?: (number)[],"status"?: string,"title"?: string,"vote_deadline"?: string | null,"winner_place"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "rooms_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rooms_organiser_fkey"
+      columns: ["organiser"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rooms_winner_place_fkey"
+      columns: ["winner_place"]
+isOneToOne: false
+      referencedRelation: "places"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"settlements": {
+                  Row: {
+                    "amount": number,"from_user": string,"group_id": string,"id": string,"paid": boolean,"to_user": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "amount": number,"from_user": string,"group_id": string,"id"?: string,"paid"?: boolean,"to_user": string
+                  }
+                  Update: {
+                    "amount"?: number,"from_user"?: string,"group_id"?: string,"id"?: string,"paid"?: boolean,"to_user"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "settlements_from_user_fkey"
+      columns: ["from_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "settlements_group_id_fkey"
+      columns: ["group_id"]
+isOneToOne: false
+      referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "settlements_to_user_fkey"
+      columns: ["to_user"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"trips": {
+                  Row: {
+                    "fare": number | null,"id": number,"km": number | null,"minutes": number | null,"predicted_fare": number | null,"route": string | null,"started_at": string | null,"vehicle": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "fare"?: number | null,"id"?: number,"km"?: number | null,"minutes"?: number | null,"predicted_fare"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
+                  }
+                  Update: {
+                    "fare"?: number | null,"id"?: number,"km"?: number | null,"minutes"?: number | null,"predicted_fare"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"votes": {
+                  Row: {
+                    "ranking": (number)[],"room_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ranking": (number)[],"room_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "ranking"?: (number)[],"room_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "votes_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "votes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
+          }
+          Views: {
+            [_ in never]: never
+          }
+          Functions: {
+            "close_vote":
+{ Args: { "rid": string }; Returns: number
+                           },
+"crowd_avg":
+{ Args: { "pid": number }; Returns: number
+                           },
+"delete_my_data":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"is_admin":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"is_group_member":
+{ Args: { "gid": string }; Returns: boolean
+                           },
+"is_room_member":
+{ Args: { "rid": string }; Returns: boolean
+                           },
+"room_ballot_count":
+{ Args: { "rid": string }; Returns: number
+                           },
+"room_budget_range":
+{ Args: { "rid": string }; Returns: (number)[]
+                           },
+"room_member_names":
+{ Args: { "rid": string }; Returns: {
+              "name": string,"user_id": string
+            }[]
+                           },
+"room_vote_totals":
+{ Args: { "rid": string }; Returns: {
+              "place_id": number,"points": number
+            }[]
+                           },
+"valid_ballot":
+{ Args: { "ranking": (number)[],"rid": string }; Returns: boolean
+                           }
+          }
+          Enums: {
+            [_ in never]: never
+          }
+          CompositeTypes: {
+            [_ in never]: never
+          }
+        }
+}
+
+type DatabaseWithoutInternals = Omit<Database, '__InternalSupabase'>
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
+
+export const Constants = {
+  "graphql_public": {
+          Enums: {
+            
+          }
+        },"public": {
+          Enums: {
+            
+          }
+        }
+} as const
