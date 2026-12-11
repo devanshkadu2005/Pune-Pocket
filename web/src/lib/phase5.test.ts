@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { allocate, billTotal, itemWeights, toCsv } from './money'
+import { allocate, billTotal, itemWeights, parseUpi, toCsv } from './money'
 
 const sum = (o: Record<string, number>) => Math.round(Object.values(o).reduce((a, b) => a + b, 0) * 100) / 100
 
@@ -31,5 +31,15 @@ describe('splits', () => {
   })
   it('csv quotes commas and quotes', () => {
     expect(toCsv([['Chai, bun', 'say "hi"']])).toBe('"Chai, bun","say ""hi"""')
+  })
+})
+
+describe('UPI OCR misreads', () => {
+  it('recovers a ₹ sign read as 3 or dropped, keeps real amounts and ignores transaction ids', () => {
+    expect(parseUpi('Payment successful\nPaid to Shrutika Patil\n31,250.50\n\nUPI transaction ID 3141').amount).toBe(1250.5)
+    expect(parseUpi('Paid to Ravi\n450.00\nUPI Ref 402817364512').amount).toBe(450)
+    expect(parseUpi('Paid to Ravi\n%1,200\n').amount).toBe(1200)
+    expect(parseUpi('Paid to Hostel mess\n12,500.00').amount).toBe(12500)
+    expect(parseUpi('UPI Ref 402817364512').amount).toBe(null)
   })
 })

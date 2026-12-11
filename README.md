@@ -30,6 +30,8 @@ python supabase/tests/demo_friends.py vote <room_id>   # they vote once voting i
 python supabase/tests/demo_friends.py share|sos|back|pay <room_id> <1|2> ...   # friends during an active outing
 python supabase/tests/live_alerts.py          # schedule -> API -> encrypted push -> fake phone (API on 0.0.0.0)
 cd api && python -m pocket.retrain           # F28 refit from logged trips (also weekly in .github/workflows/retrain.yml)
+cd api && python -m pocket.evaluate          # Phase 7: every row of the Testing table -> docs/RESULTS.md
+node web/scripts/eval-ocr.ts                 # UPI + bill scan accuracy on data/ocr/ (then re-run evaluate)
 npx supabase stop                             # free the memory when done
 ```
 

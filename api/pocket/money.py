@@ -24,7 +24,19 @@ def parse_upi(text: str) -> tuple[float | None, str | None]:
     """Rupee amount and the name after 'Paid to' (or 'To')."""
     amt = re.search(r"(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)", text)
     who = re.search(r"(?:paid to|to)\s*[:\-]?\s*([A-Za-z][A-Za-z .]{1,40})", text, re.I)
-    return (float(amt[1].replace(",", "")) if amt else None, who[1].strip() if who else None)
+    return (float(amt[1].replace(",", "")) if amt else bare_amount(text), who[1].strip() if who else None)
+
+
+def bare_amount(text: str) -> float | None:
+    """Same rule as web/src/lib/money.ts bareAmount: a line that is only an amount; OCR reads a big ₹ as 3 or 2,
+    so above ₹20,000 that leading digit is dropped. ponytail: heuristic, the user confirms the amount."""
+    m = re.search(r"^\s*[^\d\s]?\s*(\d{1,3}(?:,\d{2,3})*(?:\.\d{2})|\d{1,3}(?:,\d{2,3})+)\s*$", text, re.M)
+    if not m:
+        return None
+    s = m[1].replace(",", "")
+    if float(s) > 20000 and s[0] in "23":
+        s = s[1:]
+    return float(s)
 
 
 def split_bill(claims: dict[str, list[float]], extras_total: float) -> dict[str, float]:

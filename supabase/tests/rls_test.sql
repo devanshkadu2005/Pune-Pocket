@@ -13,6 +13,7 @@ alter default privileges in schema public grant all on tables to authenticated;
 \i /s/migrations/0005_phase4_guardian.sql
 \i /s/migrations/0006_phase5_money.sql
 \i /s/migrations/0007_phase6_learning.sql
+\i /s/migrations/0008_phase7_evaluation.sql
 \i /s/seed.sql
 do $$ begin assert (select count(*) from places) = 25, 'seed must load 25 places'; end $$;
 delete from places;
@@ -305,19 +306,21 @@ end $$;
 -- ---------- Phase 6: learning, reviews, admin ----------
 reset role;
 insert into places(id,name,loc,price_min,verified) values (4,'Tulsi Baug','POINT(73.85 18.51)',100,false) on conflict do nothing;
-insert into rooms(id, organiser, status) values ('88888888-8888-8888-8888-888888888888','00000000-0000-0000-0000-00000000000a','active');
+insert into rooms(id, organiser, status, outing_date) values ('88888888-8888-8888-8888-888888888888','00000000-0000-0000-0000-00000000000a','active', current_date + 1);
 insert into room_members(room_id,user_id) values ('88888888-8888-8888-8888-888888888888','00000000-0000-0000-0000-00000000000a');
 insert into plans(room_id, stops, summary) values ('88888888-8888-8888-8888-888888888888', '[]',
   '{"stops":[{"id":4,"name":"Tulsi Baug"}],"legs":[{"from":4,"to":"home","mode":"ride","km":6.2,"minutes":24,"per_person":45,"mix":{"auto":1}}]}');
 set role authenticated;
 set request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
 -- F27 leaving at 21:00, back 31 minutes later → one anonymous trip; a 1-minute "trip" is ignored
-update room_members set left_at = now() - interval '31 minutes' where room_id = '88888888-8888-8888-8888-888888888888' and user_id = auth.uid();
+update room_members set left_at = now() - interval '31 minutes', left_prediction = '{"p90_min": 38, "risk": 0.12}' where room_id = '88888888-8888-8888-8888-888888888888' and user_id = auth.uid();
 update room_members set checked_in_at = now() where room_id = '88888888-8888-8888-8888-888888888888' and user_id = auth.uid();
 reset role;
 do $$ begin
   assert (select count(*) from trips) = 1 and (select round(minutes) from trips) = 31 and (select vehicle from trips) = 'auto'
      and (select route from trips) = 'Tulsi Baug → hostel' and (select km from trips) = 6.2, 'trip logged at check-in';
+  assert (select predicted_p90 from trips) = 38 and (select risk_at_leave from trips) = 0.12 and not (select late from trips),
+    'what the app predicted at leave time is kept for evaluation';
 end $$;
 set role authenticated;
 -- F29 crowd: one report per place per 30 min; averages by hour; no back-dating

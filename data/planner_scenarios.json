@@ -1,0 +1,10 @@
+{
+  "_how": "Planner quality (Testing table): 10 evenings the team plans on paper first. inputs = the same fields the app's planner takes (see api/main.py OutingIn; times are minutes after midnight, e.g. 18:00 = 1080); paper = the team's plan: place ids visited and cost per person. Then run `cd api && python -m pocket.evaluate`. Example shape (not a real scenario):",
+  "_example": {
+    "name": "Friday food crawl, 4 people, ₹400",
+    "inputs": {"origin": [18.4637, 73.8682], "places": [{"id": 1, "name": "FC Road", "lat": 18.5236, "lng": 73.841, "tags": ["food"], "price_min": 150, "hours": {"opens": "10:00", "closes": "23:00"}}],
+               "winner_id": 1, "people": 4, "budget": 400, "date": "2027-01-15", "start_min": 1080, "curfew_min": 1290},
+    "paper": {"stops": [1], "cost_per_person": 320}
+  },
+  "scenarios": []
+}

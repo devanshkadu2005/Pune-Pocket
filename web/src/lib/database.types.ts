@@ -461,14 +461,14 @@ isOneToOne: false
                   ]
                 },"room_members": {
                   Row: {
-                    "checked_in_at": string | null,"joined_at": string,"left_at": string | null,"room_id": string,"shares_location": boolean,"user_id": string
+                    "checked_in_at": string | null,"joined_at": string,"left_at": string | null,"left_prediction": Json | null,"room_id": string,"shares_location": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "checked_in_at"?: string | null,"joined_at"?: string,"left_at"?: string | null,"room_id": string,"shares_location"?: boolean,"user_id": string
+                    "checked_in_at"?: string | null,"joined_at"?: string,"left_at"?: string | null,"left_prediction"?: Json | null,"room_id": string,"shares_location"?: boolean,"user_id": string
                   }
                   Update: {
-                    "checked_in_at"?: string | null,"joined_at"?: string,"left_at"?: string | null,"room_id"?: string,"shares_location"?: boolean,"user_id"?: string
+                    "checked_in_at"?: string | null,"joined_at"?: string,"left_at"?: string | null,"left_prediction"?: Json | null,"room_id"?: string,"shares_location"?: boolean,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -583,14 +583,14 @@ isOneToOne: false
                   ]
                 },"trips": {
                   Row: {
-                    "depart_hour": number | null,"fare": number | null,"id": number,"km": number | null,"minutes": number | null,"place_id": number | null,"predicted_fare": number | null,"route": string | null,"started_at": string | null,"vehicle": string | null
+                    "depart_hour": number | null,"fare": number | null,"id": number,"km": number | null,"late": boolean | null,"minutes": number | null,"place_id": number | null,"predicted_fare": number | null,"predicted_p90": number | null,"risk_at_leave": number | null,"route": string | null,"started_at": string | null,"vehicle": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "depart_hour"?: number | null,"fare"?: number | null,"id"?: number,"km"?: number | null,"minutes"?: number | null,"place_id"?: number | null,"predicted_fare"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
+                    "depart_hour"?: number | null,"fare"?: number | null,"id"?: number,"km"?: number | null,"late"?: boolean | null,"minutes"?: number | null,"place_id"?: number | null,"predicted_fare"?: number | null,"predicted_p90"?: number | null,"risk_at_leave"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
                   }
                   Update: {
-                    "depart_hour"?: number | null,"fare"?: number | null,"id"?: number,"km"?: number | null,"minutes"?: number | null,"place_id"?: number | null,"predicted_fare"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
+                    "depart_hour"?: number | null,"fare"?: number | null,"id"?: number,"km"?: number | null,"late"?: boolean | null,"minutes"?: number | null,"place_id"?: number | null,"predicted_fare"?: number | null,"predicted_p90"?: number | null,"risk_at_leave"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
                   }
                   Relationships: [
                     {

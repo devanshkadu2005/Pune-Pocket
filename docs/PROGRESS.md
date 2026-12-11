@@ -161,7 +161,20 @@ failed (data caching moved into the app); read-only database functions were not 
 
 To make someone an admin: run `update profiles set is_admin = true where id = '<their user id>';` in the Supabase SQL editor.
 
-## Phase 7: not started (evaluation scripts, demo script, report checklist)
+## Phase 7 — evaluation, demo, report: COMPLETE (numbers wait for collected data)
+
+| Piece | State |
+| --- | --- |
+| `python -m pocket.evaluate` → docs/RESULTS.md, one line per row of the plan's Testing table | done; a row with no data says what to collect, never an estimate |
+| Settle-up vs brute-force minimum | measured: optimal in every one of 300 random groups with any amounts; with round ₹50 amounts, optimal in 93%, at most 1 extra payment |
+| Fare accuracy (80/20 split), return-time accuracy, late-risk meter | scripts done; trips now keep the worst case and risk shown at leave time, and whether they were late |
+| Planner quality (10 paper scenarios), SUS + timing | scripts done; templates in data/planner_scenarios.json and data/sus_responses.csv |
+| UPI and bill scan (`node web/scripts/eval-ocr.ts`) | done; runs the phone's own OCR and parsers |
+| 3-minute demo script, report-change checklist, field-test log | docs/demo-script.md, docs/report-checklist.md, docs/field-test.md |
+
+Found by the evaluation and fixed: Tesseract reads a large ₹ as "3" (₹1,250.50 → 31,250.50), so UPI amounts were
+missed. Both parsers now accept an amount alone on its line and drop that misread digit above ₹20,000 (the amount is
+always shown for the user to confirm). Tried on a made-up screenshot and bill only; the real 30 + 15 images are still to collect.
 
 Not real yet: no fare/travel-time/metro/OCR data collected — no model output may go in the report.
 

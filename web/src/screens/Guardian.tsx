@@ -213,7 +213,7 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
             </div>
             {mine && (mine.left_at
               ? <p className="text-sm text-muted-foreground">Left at {clock(mine.left_at)}. Tap “I'm back” when you reach the hostel: the trip time helps everyone's next estimate.</p>
-              : <Button variant="secondary" onClick={() => act(supabase.from('room_members').update({ left_at: new Date().toISOString() }).eq('room_id', room.id).eq('user_id', userId))}>
+              : <Button variant="secondary" onClick={() => act(supabase.from('room_members').update({ left_at: new Date().toISOString(), left_prediction: risk && { p90_min: risk.p90_min, risk: risk.risk } }).eq('room_id', room.id).eq('user_id', userId))}>
                   {t("We're leaving now")}</Button>)}
             {lastStop && (
               <div className="grid gap-1.5">

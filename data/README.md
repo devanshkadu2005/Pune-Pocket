@@ -54,8 +54,13 @@ The app labels every estimate built on placeholders.
 Only places a bus actually reaches. `bus_routes`: route numbers separated by `;`.
 
 ## ocr_test_set.csv — Shubham, due Jan 10 (30 UPI screenshots + 15 bills)
-Ground truth for the OCR evaluation. `kind`: `upi` or `bill`. `true_items_json`: e.g.
-`[["Paneer tikka", 220], ["Naan", 40]]`. `blurred`: must be `yes` before the file is shared.
+Ground truth for the OCR evaluation. Put the images in `data/ocr/` (blurred, never committed unblurred).
+`kind`: `upi` or `bill`. `true_items_json`: write `;` where JSON has a comma, so the CSV stays one column:
+`[["Paneer tikka"; 220]; ["Naan"; 40]]`. `blurred`: must be `yes` before the file is shared.
+Run `node web/scripts/eval-ocr.ts`, then `cd api && python -m pocket.evaluate` puts the numbers in docs/RESULTS.md.
+
+## planner_scenarios.json, sus_responses.csv — team, after the usability test
+Shapes are in the files. SUS answers are 1–5 per question, in the standard order.
 
 ## Problem survey — Shrutika, due Dec 27 (50+ responses)
 Google Form; export responses to `survey_responses.csv`. Include "best and worst time to visit"

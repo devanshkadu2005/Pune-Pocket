@@ -18,7 +18,18 @@ export function parseBill(text: string) {
 export function parseUpi(text: string): { amount: number | null; payee: string | null } {
   const a = /(?:₹|Rs\.?|INR)\s*([\d,]+(?:\.\d{1,2})?)/.exec(text)
   const w = /(?:paid to|to)\s*[:-]?\s*([A-Za-z][A-Za-z .]{1,40})/i.exec(text)
-  return { amount: a ? Number(a[1].replace(/,/g, '')) : null, payee: w ? w[1].trim() : null }
+  return { amount: a ? Number(a[1].replace(/,/g, '')) : bareAmount(text), payee: w ? w[1].trim() : null }
+}
+
+/** A line that is only an amount (OCR often drops or garbles the ₹ sign). Tesseract reads a big "₹" as 3 or 2:
+ *  "₹1,250.50" → "31,250.50". Above ₹20,000 (not a student outing) that leading digit is taken as the misread ₹.
+ *  ponytail: heuristic; the user always confirms the amount before saving. */
+export function bareAmount(text: string): number | null {
+  const m = /^\s*[^\d\s]?\s*(\d{1,3}(?:,\d{2,3})*(?:\.\d{2})|\d{1,3}(?:,\d{2,3})+)\s*$/m.exec(text)
+  if (!m) return null
+  let s = m[1].replace(/,/g, '')
+  if (Number(s) > 20000 && /^[23]/.test(s)) s = s.slice(1)
+  return Number(s)
 }
 
 /** balance = paid - share in paise (integers avoid float drift). Biggest debtor pays biggest creditor. */
