@@ -1,0 +1,35 @@
+# Pune Pocket v2
+
+Group outing planner for hostel students: plan together, get back before curfew, split the bill.
+Build plan: `../Pune Pocket — Full Build Plan.md`. Status: `docs/PROGRESS.md`.
+
+| Folder | What | Owner |
+| --- | --- | --- |
+| `web/` | React + Vite + TypeScript + Tailwind + shadcn/ui (PWA later) | Shubham, Shrutika |
+| `api/` | Python FastAPI logic service: planner, fares, risk, settle-up | Shreyash, Shruti |
+| `supabase/` | Database tables, row-level security, seed data, RLS tests | Shreyash |
+| `data/` | Collected datasets + data dictionary | everyone |
+| `docs/` | Architecture, timeline, guide note, free-tier checklist | |
+
+## Run it
+
+```sh
+# logic service
+cd api && pip install -r requirements.txt && python -m pytest && uvicorn main:app --reload
+
+# web app
+cd web && npm install && npm run dev          # copy .env.example to .env.local first
+
+# local database (needs Docker Desktop running)
+npx supabase start                            # applies migrations + seed.sql
+python supabase/tests/live_rls.py             # RLS checks through real Supabase login + REST
+sh supabase/tests/run.sh                      # same checks on a throwaway PostGIS (used in CI)
+npx supabase stop                             # free the memory when done
+```
+
+Every push runs all three test suites on GitHub Actions (`.github/workflows/ci.yml`).
+
+## Honesty rules
+- Seed places and hostel are **unverified placeholders** until the data team checks them.
+- No model output goes in the report until it is trained on data the team collected.
+- AI wrote much of this code; every change is reviewed and tested by the team.
