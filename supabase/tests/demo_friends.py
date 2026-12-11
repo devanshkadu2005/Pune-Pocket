@@ -6,6 +6,7 @@ During an active outing (friend 1 = Shubham, 2 = Shrutika):
   python supabase/tests/demo_friends.py share <room_id> <1|2> <lat> <lng>   # turn on buddy sharing at a position
   python supabase/tests/demo_friends.py sos <room_id> <1|2>                 # raise an SOS (at FC Road)
   python supabase/tests/demo_friends.py back <room_id> <1|2>                # "I'm back"
+  python supabase/tests/demo_friends.py pay <room_id> <1|2> <amount>        # says "I've paid" the organiser (pending)
 
 Friend tokens are kept in supabase/.temp/demo_friends.json (gitignored) between the two steps.
 """
@@ -36,7 +37,7 @@ elif action == "vote":
         s, j = call("POST", "/rest/v1/votes?on_conflict=room_id,user_id", tok, {"room_id": rid, "ranking": ranking})
         assert s == 201, (s, j)
     print("2 friends voted")
-elif action in ("share", "sos", "back"):
+elif action in ("share", "sos", "back", "pay"):
     tok = json.loads(STATE.read_text())[int(sys.argv[3]) - 1]
     uid = call("GET", "/auth/v1/user", tok)[1]["id"]
     me = f"room_id=eq.{rid}&user_id=eq.{uid}"
@@ -50,6 +51,11 @@ elif action in ("share", "sos", "back"):
         assert s in (200, 201), (s, j)
     elif action == "sos":
         s, j = call("POST", "/rest/v1/sos_alerts", tok, {"room_id": rid, "pos": "SRID=4326;POINT(73.841 18.5236)"})
+        assert s == 201, (s, j)
+    elif action == "pay":
+        room = call("GET", f"/rest/v1/rooms?id=eq.{rid}&select=group_id,organiser", tok)[1][0]
+        s, j = call("POST", "/rest/v1/settlements", tok, {"group_id": room["group_id"], "from_user": uid,
+                                                          "to_user": room["organiser"], "amount": float(sys.argv[4])})
         assert s == 201, (s, j)
     else:
         assert call("PATCH", f"/rest/v1/room_members?{me}", tok, {"checked_in_at": "now"})[0] == 200

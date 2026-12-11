@@ -43,3 +43,45 @@ export function settle(balance: Record<string, number>): { from: string; to: str
 /** Opens the user's UPI app with the amount filled in (F24). */
 export const upiLink = (vpa: string, name: string, amount: number, note = 'Pune Pocket') =>
   `upi://pay?pa=${encodeURIComponent(vpa)}&pn=${encodeURIComponent(name)}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(note)}`
+
+/**
+ * Splits `total` rupees in proportion to `weights`, exact to the paisa (largest remainder),
+ * so the parts always add up to the bill. Every split mode is a weighting:
+ * equal = 1 each, shares = the share counts, percent = the percentages, bill items = each person's item subtotal
+ * (tax and service then fall in proportion to what each person ordered, as F22 asks).
+ */
+export function allocate(total: number, weights: Record<string, number>): Record<string, number> {
+  const paise = Math.round(total * 100)
+  const w = Object.entries(weights).filter(([, x]) => x > 0)
+  const sum = w.reduce((a, [, x]) => a + x, 0)
+  if (!sum || paise <= 0) return {}
+  const raw = w.map(([p, x]) => [p, (paise * x) / sum] as const)
+  const out = Object.fromEntries(raw.map(([p, x]) => [p, Math.floor(x)]))
+  let left = paise - Object.values(out).reduce((a, b) => a + b, 0)
+  for (const [p] of [...raw].sort((a, b) => (b[1] % 1) - (a[1] % 1) || a[0].localeCompare(b[0]))) {
+    if (left-- <= 0) break
+    out[p] += 1
+  }
+  return Object.fromEntries(Object.entries(out).map(([p, x]) => [p, x / 100]))
+}
+
+/** Each person's item subtotal; an item shared by several people is divided between them. */
+export function itemWeights(items: { price: number; users: string[] }[]): Record<string, number> {
+  const w: Record<string, number> = {}
+  for (const it of items) for (const u of it.users) w[u] = (w[u] ?? 0) + it.price / it.users.length
+  return w
+}
+
+export const inr = (x: number) => `₹${x.toLocaleString('en-IN', { maximumFractionDigits: 2 })}`
+
+/** CSV for F26 export; quotes every cell so commas in descriptions are safe. */
+export const toCsv = (rows: (string | number)[][]) =>
+  rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
+
+/** Bill total from a scan: the printed total when there is one, else items + tax/service − discount. */
+export function billTotal(items: [string, number][], extras: Record<string, number>): number {
+  const total = Object.entries(extras).find(([k]) => /^(grand )?total|net amount|amount payable/.test(k) && !/sub/.test(k))
+  if (total) return total[1]
+  const add = Object.entries(extras).reduce((a, [k, v]) => a + (/discount/.test(k) ? -v : /round/.test(k) ? 0 : v), 0)
+  return Math.round((items.reduce((a, [, p]) => a + p, 0) + add) * 100) / 100
+}

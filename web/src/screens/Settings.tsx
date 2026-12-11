@@ -79,6 +79,8 @@ export default function Settings({ userId }: { userId: string }) {
         </CardContent>
       </Card>
 
+      <PaymentDetails userId={userId} />
+
       <Card>
         <CardHeader><CardTitle>Leave-time alerts</CardTitle></CardHeader>
         <CardContent><AlertsOptIn /></CardContent>
@@ -99,5 +101,38 @@ export default function Settings({ userId }: { userId: string }) {
         </CardContent>
       </Card>
     </>
+  )
+}
+
+// F24 UPI id so friends can pay you in one tap; F26 monthly budget for the spending meter.
+function PaymentDetails({ userId }: { userId: string }) {
+  const [upi, setUpi] = useState('')
+  const [budget, setBudget] = useState('')
+  const [msg, setMsg] = useState('')
+  useEffect(() => {
+    supabase.from('profiles').select('upi_id, monthly_budget').eq('id', userId).single()
+      .then(({ data }) => { setUpi(data?.upi_id ?? ''); setBudget(data?.monthly_budget ? String(data.monthly_budget) : '') })
+  }, [userId])
+  async function save(e: React.FormEvent) {
+    e.preventDefault()
+    const { error } = await supabase.from('profiles')
+      .update({ upi_id: upi.trim() || null, monthly_budget: budget ? Number(budget) : null }).eq('id', userId)
+    setMsg(error ? (error.message.includes('upi_id') ? 'That UPI id looks wrong. It looks like name@bank.' : error.message) : 'Saved.')
+  }
+  return (
+    <Card>
+      <CardHeader><CardTitle>Money</CardTitle>
+        <CardDescription>Your UPI id is shown only to people in your friend groups, so they can pay you back.</CardDescription></CardHeader>
+      <CardContent>
+        <form onSubmit={save} className="grid gap-3">
+          <div className="grid gap-1"><Label htmlFor="upi">UPI id</Label>
+            <Input id="upi" value={upi} onChange={(e) => { setUpi(e.target.value); setMsg('') }} placeholder="name@okaxis" autoComplete="off" /></div>
+          <div className="grid gap-1"><Label htmlFor="budget">Monthly outing budget (₹)</Label>
+            <Input id="budget" inputMode="numeric" value={budget} onChange={(e) => { setBudget(e.target.value.replace(/\D/g, '').slice(0, 7)); setMsg('') }} placeholder="3000" /></div>
+          <Button type="submit">Save</Button>
+          {msg && <p role="status" className="text-sm text-muted-foreground">{msg}</p>}
+        </form>
+      </CardContent>
+    </Card>
   )
 }

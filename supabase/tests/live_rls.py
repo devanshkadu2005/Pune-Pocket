@@ -36,14 +36,18 @@ assert s in (401, 403), "outsider cannot write prefs into the room"
 
 s, _ = call("PATCH", f"/rest/v1/profiles?id=eq.{c}", tc, {"is_admin": True})
 assert s in (401, 403), "cannot self-promote to admin"
-s, grp = call("POST", "/rest/v1/groups", ta, {"name": "hostel tab"})
-assert s == 201, (s, grp)
-gid = grp[0]["id"]
-for tok, uid in ((ta, a), (tb, b)):
-    assert call("POST", "/rest/v1/group_members", tok, {"group_id": gid, "user_id": uid})[0] == 201
-assert call("POST", "/rest/v1/expenses", tb, {"group_id": gid, "amount": 400, "description": "dinner"})[0] == 201
+# money: an outing's friend group; joining the outing joins the group, nothing else does
+gid = call("GET", f"/rest/v1/rooms?id=eq.{rid}&select=group_id", ta)[1][0]["group_id"]
+assert call("POST", "/rest/v1/group_members", td, {"group_id": gid, "user_id": d})[0] in (401, 403), "no joining a group by id"
+assert call("POST", "/rest/v1/expenses", tb, {"group_id": gid, "amount": 400})[0] in (401, 403), "expenses only via add_expense"
+s, j = call("POST", "/rest/v1/rpc/add_expense", tb, {"p_group": gid, "p_room": rid, "p_amount": 400, "p_description": "dinner",
+    "p_category": "food", "p_people": {b: {"paid": 400, "share": 200}, a: {"share": 200}}})
+assert s == 200, (s, j)
+s, j = call("POST", "/rest/v1/rpc/add_expense", td, {"p_group": gid, "p_room": None, "p_amount": 1, "p_description": "x",
+    "p_category": "food", "p_people": {d: {"paid": 1, "share": 1}}})
+assert s in (401, 403), ("outsider cannot add expenses", s, j)
 assert len(call("GET", "/rest/v1/expenses", ta)[1]) == 1, "group member sees the expense"
-assert call("GET", "/rest/v1/expenses", tc)[1] == [], "non-member sees no expenses"
+assert call("GET", "/rest/v1/expenses", td)[1] == [], "non-member sees no expenses"
 
 # voting: organiser opens it; any member may close once the deadline has passed
 s, r2 = call("POST", "/rest/v1/rooms", ta, {"title": "deadline test"})

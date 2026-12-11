@@ -3,16 +3,19 @@ create schema auth;
 create table auth.users (id uuid primary key, raw_user_meta_data jsonb not null default '{}');
 create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.sub', true), '')::uuid $$;
 create role authenticated nologin;
+create role anon nologin;
+-- like Supabase: new tables are granted to signed-in users, so a migration's own revokes stick
+alter default privileges in schema public grant all on tables to authenticated;
 \i /s/migrations/0001_schema.sql
 \i /s/migrations/0002_profile_on_signup.sql
 \i /s/migrations/0003_phase2_rooms_voting.sql
 \i /s/migrations/0004_phase3_planner.sql
 \i /s/migrations/0005_phase4_guardian.sql
+\i /s/migrations/0006_phase5_money.sql
 \i /s/seed.sql
 do $$ begin assert (select count(*) from places) = 25, 'seed must load 25 places'; end $$;
 delete from places;
 grant usage on schema public, auth to authenticated;
-grant all on all tables in schema public to authenticated;
 grant usage on all sequences in schema public to authenticated;
 grant execute on all functions in schema public to authenticated;
 
@@ -131,7 +134,9 @@ reset role;
 insert into groups(id,name,created_by) values ('22222222-2222-2222-2222-222222222222','hostel','00000000-0000-0000-0000-00000000000a');
 insert into group_members values ('22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-00000000000a'),
                                   ('22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-00000000000b');
-insert into expenses(id,group_id,payer,amount) values ('33333333-3333-3333-3333-333333333333','22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-00000000000a',400);
+with e as (insert into expenses(id,group_id,payer,amount) values ('33333333-3333-3333-3333-333333333333','22222222-2222-2222-2222-222222222222','00000000-0000-0000-0000-00000000000a',400) returning id)
+insert into expense_shares(expense_id,user_id,paid,share) select id, '00000000-0000-0000-0000-00000000000a'::uuid, 400, 200 from e
+  union all select id, '00000000-0000-0000-0000-00000000000b', 0, 200 from e;
 set role authenticated;
 set request.jwt.sub = '00000000-0000-0000-0000-00000000000b';
 do $$ begin assert (select count(*) from expenses) = 1, 'member sees group expenses'; end $$;
@@ -210,5 +215,90 @@ do $$ begin
   assert (select organiser from rooms where id = '66666666-6666-6666-6666-666666666666') = '00000000-0000-0000-0000-00000000000b', 'handed over';
   assert not exists (select 1 from rooms where id = '77777777-7777-7777-7777-777777777777'), 'empty outing deleted';
   assert not exists (select 1 from profiles where id = '00000000-0000-0000-0000-00000000000d');
+end $$;
+-- ---------- Phase 5: money ----------
+\set A '\'00000000-0000-0000-0000-00000000000a\''
+\set B '\'00000000-0000-0000-0000-00000000000b\''
+\set C '\'00000000-0000-0000-0000-00000000000c\''
+\set R '\'11111111-1111-1111-1111-111111111111\''
+insert into auth.users(id) values ('00000000-0000-0000-0000-00000000000e');
+set role authenticated;
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin assert (select count(*) from group_members m join rooms r on r.group_id = m.group_id where r.id = '11111111-1111-1111-1111-111111111111') = 3,
+  'joining an outing joins its friend group'; end $$;
+-- F23 Dinner ₹300, A paid, split 3 ways
+select add_expense((select group_id from rooms where id = :R), :R, 300, 'Dinner', 'food',
+  jsonb_build_object(:A, jsonb_build_object('paid', 300, 'share', 100), :B, jsonb_build_object('share', 100), :C, jsonb_build_object('share', 100))) is not null as ok \gset
+-- several payers: A 200 + B 100 for a ₹300 cab shared by A and B; a bill line claimed by both
+select add_expense((select group_id from rooms where id = :R), :R, 300, 'Cab', 'travel',
+  jsonb_build_object(:A, jsonb_build_object('paid', 200, 'share', 150), :B, jsonb_build_object('paid', 100, 'share', 150)),
+  jsonb_build_array(jsonb_build_object('name', 'Ride', 'price', 300, 'users', jsonb_build_array(:A, :B)))) is not null as ok \gset
+do $$ declare g uuid := (select group_id from rooms where id = '11111111-1111-1111-1111-111111111111'); begin
+  begin perform add_expense(g, null, 300, 'x', 'food', '{"00000000-0000-0000-0000-00000000000a": {"paid": 300, "share": 200}}');
+    assert false, 'shares must add up'; exception when sqlstate '23514' then null; end;
+  begin perform add_expense(g, null, 100, 'x', 'food', '{"00000000-0000-0000-0000-00000000000a": {"paid": 100, "share": 50}, "00000000-0000-0000-0000-00000000000e": {"share": 50}}');
+    assert false, 'outsider in split'; exception when insufficient_privilege then null; end;
+  begin perform add_expense(g, null, 100, 'x', 'food', '{"00000000-0000-0000-0000-00000000000a": {"paid": 100, "share": 100}}',
+    '[{"name": "Tea", "price": 100, "users": ["00000000-0000-0000-0000-00000000000b"]}]');
+    assert false, 'item claimed outside split'; exception when sqlstate '22023' then null; end;
+  begin perform add_expense(g, null, 100, 'x', 'food', '{"00000000-0000-0000-0000-00000000000a": {"paid": -100, "share": 100}}');
+    assert false, 'negative payment'; exception when check_violation then null; end;
+  begin insert into expenses(group_id, amount) values (g, 10); assert false, 'direct insert must be blocked';
+    exception when insufficient_privilege then null; end;
+  update expense_shares set share = 0;
+  assert (select sum(share) from expense_shares) = 1000, 'shares are read-only (update changes nothing)';
+  assert (select array_agg(round(net) order by user_id) from group_balances(g)) = '{250,-150,-100}', 'A +250, B -150, C -100';
+end $$;
+-- outsider E sees nothing and can't attach a new outing to the group
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000e';
+do $$ begin
+  assert (select count(*) from expenses) = 0 and (select count(*) from group_balances(
+    (select group_id from expenses limit 1))) = 0, 'outsider sees no money';
+end $$;
+reset role;
+do $$ declare g uuid := (select group_id from rooms where id = '11111111-1111-1111-1111-111111111111'); begin
+  set role authenticated; perform set_config('request.jwt.sub', '00000000-0000-0000-0000-00000000000e', true);
+  begin insert into rooms(group_id) values (g);
+    assert false, 'stranger reused a group'; exception when insufficient_privilege then null; end;
+  reset role;
+end $$;
+set role authenticated;
+-- F24 C pays A ₹100: C says "paid" (pending), only A can confirm; nobody can change the amount
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000c';
+do $$ declare g uuid := (select group_id from rooms where id = '11111111-1111-1111-1111-111111111111'); begin
+  begin insert into settlements(group_id, from_user, to_user, amount, paid) values (g, auth.uid(), '00000000-0000-0000-0000-00000000000a', 100, true);
+    assert false, 'payer cannot self-confirm'; exception when insufficient_privilege then null; end;
+  begin insert into settlements(group_id, from_user, to_user, amount) values (g, '00000000-0000-0000-0000-00000000000b', '00000000-0000-0000-0000-00000000000a', 100);
+    assert false, 'cannot record a payment for others'; exception when insufficient_privilege then null; end;
+  insert into settlements(group_id, from_user, to_user, amount) values (g, auth.uid(), '00000000-0000-0000-0000-00000000000a', 100);
+  update settlements set paid = true;
+  assert not (select paid from settlements limit 1), 'only the person paid confirms';
+  begin update settlements set amount = 1; assert false, 'amount is fixed'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  begin delete from auth.users where id = '00000000-0000-0000-0000-00000000000c'; assert false, 'C still owes';
+  exception when raise_exception then null; end;
+end $$;
+set role authenticated;
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
+update settlements set paid = true where from_user = :C;
+delete from expenses where description = 'Dinner';  -- A created it: allowed, but put it back below via B? no: check C can't delete
+do $$ begin assert (select count(*) from expenses where description = 'Dinner') = 0; end $$;
+select add_expense((select group_id from rooms where id = :R), :R, 300, 'Dinner', 'food',
+  jsonb_build_object(:A, jsonb_build_object('paid', 300, 'share', 100), :B, jsonb_build_object('share', 100), :C, jsonb_build_object('share', 100))) is not null as ok \gset
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000c';
+delete from expenses where description = 'Dinner';
+do $$ begin assert (select count(*) from expenses where description = 'Dinner') = 1, 'only the creator or payer deletes';
+  assert (select round(net) from group_balances((select group_id from rooms where id = '11111111-1111-1111-1111-111111111111')) where user_id = auth.uid()) = 0, 'C settled';
+end $$;
+reset role;
+delete from auth.users where id = '00000000-0000-0000-0000-00000000000c';
+do $$ declare g uuid := (select group_id from rooms where id = '11111111-1111-1111-1111-111111111111'); begin
+  assert (select sum(net) from group_balances(g)) is null, 'balances need a member caller';
+  perform set_config('request.jwt.sub', '00000000-0000-0000-0000-00000000000a', true);
+  assert (select round(sum(net)) from group_balances(g)) = 0, 'money still adds up after a deletion';
+  assert (select count(*) from group_balances(g) where name = 'Deleted user') = 1, 'kept as deleted user';
+  assert jsonb_array_length(export_my_data()->'expenses') = 3, 'export has my 3 expenses';
 end $$;
 select 'ALL RLS CHECKS PASSED' as result;

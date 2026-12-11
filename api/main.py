@@ -224,6 +224,5 @@ def delete_account(authorization: str = Header()):
         raise HTTPException(401, "Sign in again to delete your account")
     r = httpx.delete(f"{SUPABASE_URL}/auth/v1/admin/users/{me.json()['id']}", headers=headers, timeout=15)
     if r.status_code >= 400:
-        # ponytail: shared expenses still point at the account (Phase 5 decides how they are kept or anonymised)
-        raise HTTPException(409, "Could not delete the account. Settle or remove your shared expenses first.")
+        raise HTTPException(409, "Settle up first: you still owe or are owed money in a group.")
     return {"deleted": True}

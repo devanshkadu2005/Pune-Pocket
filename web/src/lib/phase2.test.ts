@@ -9,6 +9,8 @@ describe('routes', () => {
     expect(parseRoute(`#/room/${id.toUpperCase()}`)).toEqual({ name: 'room', id })
     expect(parseRoute('#/discover')).toEqual({ name: 'discover' })
     expect(parseRoute('#/settings')).toEqual({ name: 'settings' })
+    expect(parseRoute('#/money')).toEqual({ name: 'money' })
+    expect(parseRoute('#/money/not-a-uuid')).toEqual({ name: 'money' })
   })
   it('falls back to home on junk', () => {
     expect(parseRoute('#/room/not-a-uuid')).toEqual({ name: 'home' })

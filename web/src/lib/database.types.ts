@@ -131,14 +131,14 @@ isOneToOne: false
                   ]
                 },"expense_shares": {
                   Row: {
-                    "expense_id": string,"share": number,"user_id": string
+                    "expense_id": string,"id": number,"paid": number,"share": number,"user_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "expense_id": string,"share": number,"user_id": string
+                    "expense_id": string,"id"?: number,"paid"?: number,"share": number,"user_id"?: string | null
                   }
                   Update: {
-                    "expense_id"?: string,"share"?: number,"user_id"?: string
+                    "expense_id"?: string,"id"?: number,"paid"?: number,"share"?: number,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -157,17 +157,23 @@ isOneToOne: false
                   ]
                 },"expenses": {
                   Row: {
-                    "amount": number,"category": string | null,"created_at": string,"description": string | null,"group_id": string,"id": string,"payer": string,"receipt_path": string | null,"room_id": string | null
+                    "amount": number,"category": string | null,"created_at": string,"created_by": string | null,"description": string | null,"group_id": string,"id": string,"payer": string | null,"receipt_path": string | null,"room_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"category"?: string | null,"created_at"?: string,"description"?: string | null,"group_id": string,"id"?: string,"payer"?: string,"receipt_path"?: string | null,"room_id"?: string | null
+                    "amount": number,"category"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"group_id": string,"id"?: string,"payer"?: string | null,"receipt_path"?: string | null,"room_id"?: string | null
                   }
                   Update: {
-                    "amount"?: number,"category"?: string | null,"created_at"?: string,"description"?: string | null,"group_id"?: string,"id"?: string,"payer"?: string,"receipt_path"?: string | null,"room_id"?: string | null
+                    "amount"?: number,"category"?: string | null,"created_at"?: string,"created_by"?: string | null,"description"?: string | null,"group_id"?: string,"id"?: string,"payer"?: string | null,"receipt_path"?: string | null,"room_id"?: string | null
                   }
                   Relationships: [
                     {
+      foreignKeyName: "expenses_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "expenses_group_id_fkey"
       columns: ["group_id"]
 isOneToOne: false
@@ -369,14 +375,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "emergency_contacts": NonNullable<Json>,"hostel_id": number | null,"id": string,"is_admin": boolean,"language": string,"name": string
+                    "emergency_contacts": NonNullable<Json>,"hostel_id": number | null,"id": string,"is_admin": boolean,"language": string,"monthly_budget": number | null,"name": string,"upi_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "emergency_contacts"?: NonNullable<Json>,"hostel_id"?: number | null,"id": string,"is_admin"?: boolean,"language"?: string,"name"?: string
+                    "emergency_contacts"?: NonNullable<Json>,"hostel_id"?: number | null,"id": string,"is_admin"?: boolean,"language"?: string,"monthly_budget"?: number | null,"name"?: string,"upi_id"?: string | null
                   }
                   Update: {
-                    "emergency_contacts"?: NonNullable<Json>,"hostel_id"?: number | null,"id"?: string,"is_admin"?: boolean,"language"?: string,"name"?: string
+                    "emergency_contacts"?: NonNullable<Json>,"hostel_id"?: number | null,"id"?: string,"is_admin"?: boolean,"language"?: string,"monthly_budget"?: number | null,"name"?: string,"upi_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -499,14 +505,14 @@ isOneToOne: false
                   ]
                 },"settlements": {
                   Row: {
-                    "amount": number,"from_user": string,"group_id": string,"id": string,"paid": boolean,"to_user": string
+                    "amount": number,"created_at": string,"from_user": string | null,"group_id": string,"id": string,"paid": boolean,"to_user": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount": number,"from_user": string,"group_id": string,"id"?: string,"paid"?: boolean,"to_user": string
+                    "amount": number,"created_at"?: string,"from_user"?: string | null,"group_id": string,"id"?: string,"paid"?: boolean,"to_user"?: string | null
                   }
                   Update: {
-                    "amount"?: number,"from_user"?: string,"group_id"?: string,"id"?: string,"paid"?: boolean,"to_user"?: string
+                    "amount"?: number,"created_at"?: string,"from_user"?: string | null,"group_id"?: string,"id"?: string,"paid"?: boolean,"to_user"?: string | null
                   }
                   Relationships: [
                     {
@@ -601,7 +607,10 @@ isOneToOne: false
             [_ in never]: never
           }
           Functions: {
-            "close_vote":
+            "add_expense":
+{ Args: { "p_amount": number,"p_category": string,"p_description": string,"p_group": string,"p_items"?: Json,"p_people": Json,"p_room": string }; Returns: string
+                           },
+"close_vote":
 { Args: { "rid": string }; Returns: number
                            },
 "crowd_avg":
@@ -618,6 +627,11 @@ isOneToOne: false
 "export_my_data":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"group_balances":
+{ Args: { "gid": string }; Returns: {
+              "name": string,"net": number,"upi_id": string,"user_id": string
+            }[]
+                           },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -626,6 +640,11 @@ isOneToOne: false
                            },
 "is_room_member":
 { Args: { "rid": string }; Returns: boolean
+                           },
+"my_groups":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "id": string,"last_outing": string,"members": number,"name": string
+            }[]
                            },
 "room_ballot_count":
 { Args: { "rid": string }; Returns: number

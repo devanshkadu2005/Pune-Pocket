@@ -111,7 +111,29 @@ reviews blocked account deletion; the planner's sliders broke for curfews after 
 its sender was back; sign-out after account deletion hit the server with a dead session; the DB test runner could start
 before PostGIS finished setting up.
 
-## Phases 5–7: not started (money screens, PWA + offline, i18n, admin, learning, evaluation)
+## Phase 5 — money: COMPLETE
+
+Walked through at phone size (organiser in the browser, 2 scripted friends): ₹450 dinner split equally → ₹300 cab
+paid by two people (₹200 + ₹100), split 50/30/20% → a bill photo read **on the phone** by Tesseract.js (3 items, total
+₹294 found), items tapped per person → balances +₹560 / −₹161 / −₹399, matching a hand calculation → a friend said
+"I've paid ₹161", the organiser confirmed, the friend showed as settled → CSV export → deleting the account was refused
+with "Settle up first".
+
+| Feature | State | Evidence |
+| --- | --- | --- |
+| F21 UPI screenshot scan: amount and payee filled in, user confirms | done (on-device OCR) | `lib.test.ts` parser; OCR **not yet measured on real screenshots** (needs the OCR test set) |
+| F22 bill item split: photo → items → tap who had what → tax/service in proportion | done; one phone assigns items at the table (claims are stored per person) | `phase5.test.ts`, browser |
+| F23 equal / shares / % / exact / several payers | done; every split is exact to the paisa, and the database refuses any expense whose shares or payments don't add up | `phase5.test.ts`, `rls_test.sql` |
+| F24 settle up + UPI pay link + mark paid | done; the payer says "paid", only the person paid can confirm, amounts can't be edited | `rls_test.sql`, browser |
+| F25 friend-group tab across outings | done; every outing has a group, and a new outing can reuse one | `rls_test.sql`, `live_rls.py` |
+| F26 spend insights: this month vs budget, by category, by month, CSV, print to PDF | done | browser |
+| F35 account deletion with money | decided: refused while you owe or are owed anything; afterwards your history stays as "Deleted user" so everyone else's balances still add up | `rls_test.sql`, browser |
+
+Found and fixed during the checks: anyone who knew a group's id could add themselves to it and read its expenses (now
+membership only comes from joining an outing); a waiting payment could be confirmed twice; the category picker kept the
+last expense's category; CSV dates and month totals used UTC instead of Indian time.
+
+## Phases 6–7: not started (learning, PWA + offline, i18n, admin, evaluation)
 
 Not real yet: no fare/travel-time/metro/OCR data collected — no model output may go in the report.
 

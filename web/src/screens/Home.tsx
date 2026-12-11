@@ -19,11 +19,14 @@ export default function Home({ userId }: { userId: string }) {
   const [title, setTitle] = useState('Friday outing')
   const [date, setDate] = useState(today())
   const [err, setErr] = useState('')
+  const [groups, setGroups] = useState<{ id: string; name: string; members: number }[]>([])
+  const [groupId, setGroupId] = useState('')
 
   useEffect(() => {
     supabase.from('profiles').select('*').eq('id', userId).single().then(({ data }) => setProfile(data))
     supabase.from('hostels').select('*').order('name').then(({ data }) => setHostels(data ?? []))
     supabase.from('rooms').select('*').order('outing_date', { ascending: false }).then(({ data }) => setRooms(data ?? []))
+    supabase.rpc('my_groups').then(({ data }) => setGroups((data ?? []).map((g) => ({ id: g.id, name: g.name, members: Number(g.members) }))))
   }, [userId])
 
   const hostel = hostels.find((h) => h.id === profile?.hostel_id)
@@ -38,7 +41,7 @@ export default function Home({ userId }: { userId: string }) {
     e.preventDefault()
     setErr('')
     const { data: room, error } = await supabase.from('rooms')
-      .insert({ title: title.trim() || 'Outing', outing_date: date, ...(hostel && { curfew: hostel.curfew, hostel_id: hostel.id }) })
+      .insert({ title: title.trim() || 'Outing', outing_date: date, ...(groupId && { group_id: groupId }), ...(hostel && { curfew: hostel.curfew, hostel_id: hostel.id }) })
       .select().single()
     if (error) return setErr(error.message)
     const joined = await supabase.from('room_members').insert({ room_id: room.id, user_id: userId })
@@ -80,6 +83,15 @@ export default function Home({ userId }: { userId: string }) {
               <Label htmlFor="date">Date</Label>
               <Input id="date" type="date" min={today()} value={date} onChange={(e) => setDate(e.target.value)} required />
             </div>
+            {groups.length > 0 && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="group">Friends</Label>
+                <select id="group" className={selectClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                  <option value="">New group (invite people with the link)</option>
+                  {groups.map((g) => <option key={g.id} value={g.id}>Same as “{g.name}” · {g.members} people, shared balances</option>)}
+                </select>
+              </div>
+            )}
             {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
             <Button type="submit">Create and share</Button>
           </form>
