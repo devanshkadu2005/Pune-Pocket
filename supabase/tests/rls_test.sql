@@ -6,6 +6,7 @@ create role authenticated nologin;
 \i /s/migrations/0001_schema.sql
 \i /s/migrations/0002_profile_on_signup.sql
 \i /s/migrations/0003_phase2_rooms_voting.sql
+\i /s/migrations/0004_phase3_planner.sql
 \i /s/seed.sql
 do $$ begin assert (select count(*) from places) = 25, 'seed must load 25 places'; end $$;
 delete from places;
@@ -40,7 +41,19 @@ do $$ begin
   assert (select count(*) from private_prefs) = 1, 'B must see only own prefs';
   assert (select budget from private_prefs) = 520;
   assert (select room_budget_range('11111111-1111-1111-1111-111111111111')) = array[400,500], 'range = lowest budget floored';
+  -- planner input: strictest food, every mood, shortest walk, budget floor; never one person's row
+  assert (select row(food, walk_limit_m, budget, people)::text from room_group_prefs('11111111-1111-1111-1111-111111111111')) = '(jain,500,400,3)', 'group prefs';
+  assert (select array_length(moods, 1) from room_group_prefs('11111111-1111-1111-1111-111111111111')) = 3;
 end $$;
+-- only the organiser saves the plan; members read it
+do $$ begin
+  begin insert into plans(room_id, stops) values ('11111111-1111-1111-1111-111111111111', '[]');
+    raise exception 'member must not write the plan'; exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
+insert into plans(room_id, stops, summary) values ('11111111-1111-1111-1111-111111111111', '[1,2]', '{"home_at": 1225}');
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin assert (select count(*) from plans) = 1, 'members read the plan'; end $$;
 
 -- outsider D sees nothing and gets no range
 set request.jwt.sub = '00000000-0000-0000-0000-00000000000d';
@@ -49,6 +62,8 @@ do $$ begin
   assert (select count(*) from rooms) = 0, 'outsider cannot see room';
   assert (select count(*) from room_members) = 0;
   assert (select room_budget_range('11111111-1111-1111-1111-111111111111')) is null;
+  assert (select count(*) from room_group_prefs('11111111-1111-1111-1111-111111111111')) = 0, 'outsider gets no group prefs';
+  assert (select count(*) from plans) = 0, 'outsider cannot read plan';
 end $$;
 do $$ begin
   begin insert into private_prefs values ('11111111-1111-1111-1111-111111111111', default, 100, 'any', 'food', 1);

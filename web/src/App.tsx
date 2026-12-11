@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Button } from '@/components/ui/button'
 import { supabase } from '@/lib/supabase'
 import { useRoute } from '@/lib/route'
 import Login from '@/screens/Login'
 import Home from '@/screens/Home'
-import RoomScreen from '@/screens/Room'
+const RoomScreen = lazy(() => import('@/screens/Room')) // map + planner load only when an outing is opened
 import Discover from '@/screens/Discover'
 
 export default function App() {
@@ -29,7 +29,7 @@ export default function App() {
         <Button variant="ghost" size="sm" onClick={() => supabase.auth.signOut()}>Sign out</Button>
       </nav>
       <main className="flex flex-col gap-4 p-4">
-        {route.name === 'room' ? <RoomScreen id={route.id} userId={session.user.id} />
+        {route.name === 'room' ? <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><RoomScreen id={route.id} userId={session.user.id} /></Suspense>
           : route.name === 'discover' ? <Discover />
           : <Home userId={session.user.id} />}
       </main>

@@ -43,7 +43,12 @@ From the official Pune Metro website/app only.
 | minutes | scheduled run time between the two |
 | km | distance between them |
 | up_to_km, fare_inr | fare chart: fare for trips up to that distance |
+`metro_stations.csv`: one row per station with `lat`, `lng` (from the station's Google Maps pin).
 Also note first/last train times per line in `docs/` (needed for late return).
+
+## fare_defaults.json — placeholder rates
+Used only until `fare_quotes.csv` has 5+ daytime quotes per vehicle; then the API fits real rates automatically.
+The app labels every estimate built on placeholders.
 
 ## pmpml_buses.csv — Shreyash, due Dec 27
 Only places a bus actually reaches. `bus_routes`: route numbers separated by `;`.

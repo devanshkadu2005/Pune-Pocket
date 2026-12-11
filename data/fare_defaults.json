@@ -1,0 +1,7 @@
+{
+  "_note": "PLACEHOLDER rates so the planner can run before fare quotes are collected. NOT real Pune fares. Replaced automatically per vehicle once data/fare_quotes.csv has 5+ daytime quotes for it.",
+  "bike": {"base": 20, "rate": 7, "kmph": 22, "night_mult": 1.2},
+  "auto": {"base": 30, "rate": 16, "kmph": 20, "night_mult": 1.2},
+  "cab":  {"base": 60, "rate": 20, "kmph": 20, "night_mult": 1.2},
+  "bus":  {"fare": 15, "kmph": 14}
+}

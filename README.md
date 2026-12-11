@@ -15,7 +15,7 @@ Build plan: `../Pune Pocket — Full Build Plan.md`. Status: `docs/PROGRESS.md`.
 
 ```sh
 # logic service
-cd api && pip install -r requirements.txt && python -m pytest && uvicorn main:app --reload
+cd api && pip install -r requirements.txt && python -m pytest && python -m uvicorn main:app --reload   # planner API on :8000
 
 # web app
 cd web && npm install && npm run dev          # copy .env.example to .env.local first

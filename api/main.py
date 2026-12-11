@@ -1,10 +1,16 @@
 """Thin HTTP layer over pocket/*. Pure logic lives in the package; nothing here holds state."""
-from fastapi import FastAPI
-from pydantic import BaseModel
+import os
 
-from pocket import group, money, planner, transport
+from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
+
+from pocket import group, money, outing, planner, transport
 
 app = FastAPI(title="Pune Pocket logic service")
+app.add_middleware(CORSMiddleware, allow_methods=["*"], allow_headers=["*"],
+                   allow_origins=os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173").split(","))
+ORS_KEY = os.environ.get("ORS_API_KEY") or None
 
 
 @app.get("/health")
@@ -96,3 +102,60 @@ class TransportIn(BaseModel):
 @app.post("/transport-options")
 def transport_options(b: TransportIn):
     return transport.group_options(b.people, b.km, b.models, b.rain, b.night, b.metro)
+
+
+class Hours(BaseModel):
+    weekday: int = Field(ge=0, le=6)
+    opens: str
+    closes: str
+
+
+class PlaceIn(BaseModel):
+    id: int
+    name: str
+    lat: float = Field(ge=-90, le=90)
+    lng: float = Field(ge=-180, le=180)
+    tags: list[str] = []
+    price_min: float | None = None
+    stay_min: int | None = None
+    hours: list[Hours] = []
+
+
+class CurfewMapIn(BaseModel):
+    origin: tuple[float, float]
+    places: list[PlaceIn] = Field(max_length=200)
+    now_min: float = Field(ge=0, le=48 * 60)
+    curfew_min: float = Field(ge=0, le=48 * 60)
+    stay: float = Field(90, ge=0, le=600)
+    people: int = Field(4, ge=1, le=20)
+    rain: bool = False
+
+
+@app.post("/curfew-map")
+def curfew_map(b: CurfewMapIn):
+    return outing.curfew_map(b.origin, [p.model_dump() for p in b.places], b.now_min, b.curfew_min,
+                             b.stay, b.people, b.rain, ORS_KEY)
+
+
+class OutingIn(BaseModel):
+    origin: tuple[float, float]
+    places: list[PlaceIn] = Field(max_length=200)
+    winner_id: int
+    people: int = Field(ge=1, le=20)
+    budget: float = Field(ge=0, le=100000)
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    start_min: float = Field(ge=0, le=48 * 60)
+    curfew_min: float = Field(ge=0, le=48 * 60)
+    food: str = "any"
+    moods: list[str] = []
+    walk_limit_m: float | None = None
+    rain: bool | None = None   # None = ask the forecast
+
+
+@app.post("/plan-outing")
+def plan_outing(b: OutingIn):
+    try:
+        return outing.plan_outing(b.origin, [p.model_dump() for p in b.places], b.winner_id, b.people, b.budget,
+                                  b.date, b.start_min, b.curfew_min, b.food, b.moods, b.walk_limit_m, b.rain)
+    except ValueError as e:
+        raise HTTPException(422, str(e))

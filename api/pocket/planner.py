@@ -27,12 +27,14 @@ def score(place, moods=()):
     return place["value"] * min(2.0, 1 + 0.5 * hits)
 
 
-def simulate(order, travel, start, deadline, home="home"):
+def simulate(order, travel, start, deadline, home="home", log=None):
     """Walk the route; wait if a place isn't open yet. Returns arrival-home time, or None if any window
-    or the deadline is broken."""
+    or the deadline is broken. Pass a list as `log` to get (id, arrive, leave) per stop."""
     t, cur = start, home
     for p in order:
         t = max(t + travel[cur][p["id"]], p["opens"])
+        if log is not None:
+            log.append((p["id"], t, t + p["stay"]))
         t += p["stay"]
         if t > p["closes"]:
             return None
@@ -41,14 +43,18 @@ def simulate(order, travel, start, deadline, home="home"):
     return t if t <= deadline else None
 
 
-def plan(places, travel, budget, start, deadline, food="any", moods=(), walk_limit_m=None, max_stops=4):
-    """Best route by (total score, then cheaper, then earlier home). Returns (stops, home_time)."""
-    cands = [p for p in places if matches_prefs(p, food, walk_limit_m) and p["cost"] <= budget]
-    cands.sort(key=lambda p: -score(p, moods) / (p["stay"] + travel["home"][p["id"]]))
+def plan(places, travel, budget, start, deadline, food="any", moods=(), walk_limit_m=None, max_stops=4, required=()):
+    """Best route by (total score, then cheaper, then earlier home). Returns (stops, home_time).
+    `required`: place ids every route must include (the group's voted winner)."""
+    required = set(required)
+    cands = [p for p in places if p["id"] in required or (matches_prefs(p, food, walk_limit_m) and p["cost"] <= budget)]
+    cands.sort(key=lambda p: (p["id"] not in required, -score(p, moods) / (p["stay"] + travel["home"][p["id"]])))
     cands = cands[:MAX_CANDIDATES]
     best, best_key, best_home = [], (0, 0, 0), None
     for k in range(1, min(max_stops, len(cands)) + 1):
         for order in permutations(cands, k):
+            if not required <= {p["id"] for p in order}:
+                continue
             cost = sum(p["cost"] for p in order)
             if cost > budget:
                 continue

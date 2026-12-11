@@ -38,7 +38,7 @@ export default function Home({ userId }: { userId: string }) {
     e.preventDefault()
     setErr('')
     const { data: room, error } = await supabase.from('rooms')
-      .insert({ title: title.trim() || 'Outing', outing_date: date, ...(hostel && { curfew: hostel.curfew }) })
+      .insert({ title: title.trim() || 'Outing', outing_date: date, ...(hostel && { curfew: hostel.curfew, hostel_id: hostel.id }) })
       .select().single()
     if (error) return setErr(error.message)
     const joined = await supabase.from('room_members').insert({ room_id: room.id, user_id: userId })

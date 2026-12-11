@@ -65,7 +65,30 @@ dates were US-format (now `14 Dec 2026, 6:30 pm`).
 Not verified: live "someone voted / saved prefs" broadcast between two real phones (scripted friends don't send it;
 joins and status changes were verified live).
 
-## Phases 3–7: not started (planner + map, guardian, money screens, PWA, push, i18n, admin, evaluation)
+## Phase 3 — plan the evening: COMPLETE
+
+Walked through at phone size on the local stack: organiser + 2 scripted friends, curfew map → shortlist → vote →
+Vaishali won → the planner built "Vaishali 17:34–18:34 → Tulsi Baug 18:46–19:46, leave by 20:39 at the latest,
+home 20:21, about ₹148 each" and the organiser saved it for the group.
+
+| Feature | State | Evidence |
+| --- | --- | --- |
+| F7 curfew map: half the spare time each way, shaded zone, each place checked with there + worst-case back times, tap a place to shortlist it | done. Zone is a **distance-based circle** until an ORS key is set (then real road isochrones, cached); travel times are **distance estimates** until `travel_times.csv` is filled (then used automatically) | `test_phase3.py`; browser: 18:30 start → 38 min each way, 14 fit / 11 too far |
+| F8 itinerary: exact search around the voted winner, opening hours, budget after transport, food/walk/mood prefs | done | `test_phase3.py` (winner kept, far fort dropped, stops in order, home before curfew − buffer) |
+| F9 transport per leg: cheapest ride mix that isn't much slower than the fastest, walk for short hops, metro once sheets are filled | done on **placeholder fares** (`data/fare_defaults.json`) until fare quotes are collected; buses left out until `pmpml_buses.csv` exists | `test_phase3.py`, `test_algos.py` |
+| F10 vehicle split shown per leg (e.g. "1 auto", "2 autos + 1 bike") | done | `phase3.test.ts` |
+| F11 weather: Open-Meteo forecast for the outing hours; rain → roads slower, no bike taxis, leave 10 min earlier, outdoor-only places ranked lower | done; the rain penalty is the fixed one from Phase 1 until rainy-day data exists | `test_phase3.py` (forecast parsing, offline fallback, indoor preferred) |
+| F12 what-if: leave time, late-pass curfew and weather sliders re-plan (debounced) | done | browser: 19:00 start → clear "doesn't fit" message; 23:30 late pass → 4 stops |
+| Saved plan: organiser only; members read it live; outsiders see nothing; group prefs only as a combined view (3+ people) | done | `rls_test.sql`, `live_rls.py` |
+
+Found and fixed during the checks: map zone was bigger than the map view (now zooms to it); "leave by" vs "home by"
+looked contradictory (now "latest" vs "planned"); the "doesn't fit" message was tagged as an estimate (now an alert);
+one 682 KB bundle (room screen now loads on demand: 144 KB gzipped first load).
+
+Every number the planner shows today is built on placeholders: fares, travel times, opening hours, prices and
+place coordinates are not collected yet, and the screen says so under each plan.
+
+## Phases 4–7: not started (guardian, money screens, PWA, push, i18n, admin, evaluation)
 
 Not real yet: no fare/travel-time/metro/OCR data collected — no model output may go in the report.
 

@@ -223,14 +223,14 @@ isOneToOne: false
                   ]
                 },"hostels": {
                   Row: {
-                    "curfew": string,"gate": unknown,"id": number,"name": string
+                    "curfew": string,"gate": unknown,"id": number,"lat": number | null,"lng": number | null,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "curfew": string,"gate": unknown,"id"?: number,"name": string
+                    "curfew": string,"gate": unknown,"id"?: number,"lat"?: never,"lng"?: never,"name": string
                   }
                   Update: {
-                    "curfew"?: string,"gate"?: unknown,"id"?: number,"name"?: string
+                    "curfew"?: string,"gate"?: unknown,"id"?: number,"lat"?: never,"lng"?: never,"name"?: string
                   }
                   Relationships: [
                     
@@ -283,28 +283,28 @@ isOneToOne: false
                   ]
                 },"places": {
                   Row: {
-                    "best_time": string | null,"id": number,"loc": unknown,"name": string,"photos": (string)[],"price_max": number | null,"price_min": number | null,"student_discount": string | null,"tags": (string)[],"tips": string | null,"verified": boolean
+                    "best_time": string | null,"id": number,"lat": number | null,"lng": number | null,"loc": unknown,"name": string,"photos": (string)[],"price_max": number | null,"price_min": number | null,"stay_min": number | null,"student_discount": string | null,"tags": (string)[],"tips": string | null,"verified": boolean
                   }
                   ComputedFields: never
                   Insert: {
-                    "best_time"?: string | null,"id"?: number,"loc": unknown,"name": string,"photos"?: (string)[],"price_max"?: number | null,"price_min"?: number | null,"student_discount"?: string | null,"tags"?: (string)[],"tips"?: string | null,"verified"?: boolean
+                    "best_time"?: string | null,"id"?: number,"lat"?: never,"lng"?: never,"loc": unknown,"name": string,"photos"?: (string)[],"price_max"?: number | null,"price_min"?: number | null,"stay_min"?: number | null,"student_discount"?: string | null,"tags"?: (string)[],"tips"?: string | null,"verified"?: boolean
                   }
                   Update: {
-                    "best_time"?: string | null,"id"?: number,"loc"?: unknown,"name"?: string,"photos"?: (string)[],"price_max"?: number | null,"price_min"?: number | null,"student_discount"?: string | null,"tags"?: (string)[],"tips"?: string | null,"verified"?: boolean
+                    "best_time"?: string | null,"id"?: number,"lat"?: never,"lng"?: never,"loc"?: unknown,"name"?: string,"photos"?: (string)[],"price_max"?: number | null,"price_min"?: number | null,"stay_min"?: number | null,"student_discount"?: string | null,"tags"?: (string)[],"tips"?: string | null,"verified"?: boolean
                   }
                   Relationships: [
                     
                   ]
                 },"plans": {
                   Row: {
-                    "id": string,"leave_by": string | null,"room_id": string,"stops": NonNullable<Json>,"vehicles": Json | null
+                    "created_at": string,"id": string,"leave_by": string | null,"room_id": string,"stops": NonNullable<Json>,"summary": NonNullable<Json>,"vehicles": Json | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "id"?: string,"leave_by"?: string | null,"room_id": string,"stops": NonNullable<Json>,"vehicles"?: Json | null
+                    "created_at"?: string,"id"?: string,"leave_by"?: string | null,"room_id": string,"stops": NonNullable<Json>,"summary"?: NonNullable<Json>,"vehicles"?: Json | null
                   }
                   Update: {
-                    "id"?: string,"leave_by"?: string | null,"room_id"?: string,"stops"?: NonNullable<Json>,"vehicles"?: Json | null
+                    "created_at"?: string,"id"?: string,"leave_by"?: string | null,"room_id"?: string,"stops"?: NonNullable<Json>,"summary"?: NonNullable<Json>,"vehicles"?: Json | null
                   }
                   Relationships: [
                     {
@@ -435,14 +435,14 @@ isOneToOne: false
                   ]
                 },"rooms": {
                   Row: {
-                    "chosen_plan": string | null,"curfew": string,"group_id": string | null,"id": string,"organiser": string,"outing_date": string,"shortlist": (number)[],"status": string,"title": string,"vote_deadline": string | null,"winner_place": number | null
+                    "chosen_plan": string | null,"curfew": string,"group_id": string | null,"hostel_id": number | null,"id": string,"organiser": string,"outing_date": string,"shortlist": (number)[],"status": string,"title": string,"vote_deadline": string | null,"winner_place": number | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "chosen_plan"?: string | null,"curfew"?: string,"group_id"?: string | null,"id"?: string,"organiser"?: string,"outing_date"?: string,"shortlist"?: (number)[],"status"?: string,"title"?: string,"vote_deadline"?: string | null,"winner_place"?: number | null
+                    "chosen_plan"?: string | null,"curfew"?: string,"group_id"?: string | null,"hostel_id"?: number | null,"id"?: string,"organiser"?: string,"outing_date"?: string,"shortlist"?: (number)[],"status"?: string,"title"?: string,"vote_deadline"?: string | null,"winner_place"?: number | null
                   }
                   Update: {
-                    "chosen_plan"?: string | null,"curfew"?: string,"group_id"?: string | null,"id"?: string,"organiser"?: string,"outing_date"?: string,"shortlist"?: (number)[],"status"?: string,"title"?: string,"vote_deadline"?: string | null,"winner_place"?: number | null
+                    "chosen_plan"?: string | null,"curfew"?: string,"group_id"?: string | null,"hostel_id"?: number | null,"id"?: string,"organiser"?: string,"outing_date"?: string,"shortlist"?: (number)[],"status"?: string,"title"?: string,"vote_deadline"?: string | null,"winner_place"?: number | null
                   }
                   Relationships: [
                     {
@@ -450,6 +450,12 @@ isOneToOne: false
       columns: ["group_id"]
 isOneToOne: false
       referencedRelation: "groups"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "rooms_hostel_id_fkey"
+      columns: ["hostel_id"]
+isOneToOne: false
+      referencedRelation: "hostels"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "rooms_organiser_fkey"
@@ -566,6 +572,11 @@ isOneToOne: false
                            },
 "room_budget_range":
 { Args: { "rid": string }; Returns: (number)[]
+                           },
+"room_group_prefs":
+{ Args: { "rid": string }; Returns: {
+              "budget": number,"food": string,"moods": (string)[],"people": number,"walk_limit_m": number
+            }[]
                            },
 "room_member_names":
 { Args: { "rid": string }; Returns: {

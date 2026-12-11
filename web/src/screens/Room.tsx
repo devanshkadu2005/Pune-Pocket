@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import QRCode from 'qrcode'
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { Badge } from '@/components/ui/badge'
@@ -9,11 +9,14 @@ import { Label } from '@/components/ui/label'
 import { whatsappLink } from '@/lib/guardian'
 import { move, roomLink, showDate } from '@/lib/route'
 import { supabase, type Place, type Room, type Tables } from '@/lib/supabase'
+import { CurfewMapView, useCurfewMap } from './CurfewMap'
 import { selectClass } from './Home'
+import { PlanEvening } from './Plan'
 
 const MOODS = ['food', 'shopping', 'chill', 'sightseeing'] as const
 const MAX_SHORTLIST = 6
-type PlaceLite = Pick<Place, 'id' | 'name' | 'tags' | 'price_min' | 'price_max' | 'verified'>
+type PlaceLite = Pick<Place, 'id' | 'name' | 'tags' | 'price_min' | 'price_max' | 'verified' | 'lat' | 'lng'>
+type Hostel = { id: number; name: string; curfew: string; lat: number | null; lng: number | null }
 
 export default function RoomScreen({ id, userId }: { id: string; userId: string }) {
   const [room, setRoom] = useState<Room | null | undefined>(undefined) // undefined = loading, null = not a member / not found
@@ -22,6 +25,8 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
   const [ballots, setBallots] = useState(0)
   const [totals, setTotals] = useState<{ place_id: number; points: number }[]>([])
   const [places, setPlaces] = useState<PlaceLite[]>([])
+  const [hostels, setHostels] = useState<Hostel[]>([])
+  const [planTick, setPlanTick] = useState(0)
   const [err, setErr] = useState('')
   const channel = useRef<RealtimeChannel | null>(null)
 
@@ -45,15 +50,21 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
   useEffect(() => {
     // eslint-disable-next-line react/set-state-in-effect -- load() awaits the network before any setState
     load()
-    supabase.from('places').select('id,name,tags,price_min,price_max,verified').order('name').then(({ data }) => setPlaces(data ?? []))
+    supabase.from('places').select('id,name,tags,price_min,price_max,verified,lat,lng').order('name').then(({ data }) => setPlaces(data ?? []))
+    supabase.from('hostels').select('id,name,curfew,lat,lng').order('name').then(({ data }) => setHostels(data ?? []))
     const ch = supabase.channel(`room:${id}`, { config: { broadcast: { self: false } } })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'room_members', filter: `room_id=eq.${id}` }, load)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'rooms', filter: `id=eq.${id}` }, load)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'plans', filter: `room_id=eq.${id}` }, () => setPlanTick((t) => t + 1))
       .on('broadcast', { event: 'changed' }, load)
       .subscribe()
     channel.current = ch
     return () => { supabase.removeChannel(ch) }
   }, [id, load])
+
+  const hostel = hostels.find((h) => h.id === room?.hostel_id)
+  const origin = useMemo<[number, number] | null>(
+    () => (hostel?.lat != null && hostel.lng != null ? [hostel.lat, hostel.lng] : null), [hostel])
 
   const changed = () => {
     channel.current?.send({ type: 'broadcast', event: 'changed', payload: {} })
@@ -129,7 +140,20 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
 
       {room.status !== 'decided' && <MyPrefs roomId={id} onSaved={changed} />}
 
-      {room.status === 'planning' && isOrganiser && <PickShortlist places={places} onStart={updateRoom} />}
+      {room.status === 'planning' && isOrganiser && !room.hostel_id && (
+        <Card>
+          <CardHeader><CardTitle>Where are you starting from?</CardTitle>
+            <CardDescription>The curfew map and planner measure everything from your hostel gate.</CardDescription></CardHeader>
+          <CardContent>
+            <select aria-label="Starting hostel" className={selectClass} defaultValue=""
+              onChange={(e) => { const h = hostels.find((x) => x.id === Number(e.target.value)); if (h) updateRoom({ hostel_id: h.id, curfew: h.curfew }) }}>
+              <option value="" disabled>Pick a hostel</option>
+              {hostels.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </select>
+          </CardContent>
+        </Card>
+      )}
+      {room.status === 'planning' && isOrganiser && <PickShortlist places={places} onStart={updateRoom} origin={origin} room={room} />}
       {room.status === 'planning' && !isOrganiser && <p className="text-sm text-muted-foreground">Waiting for the organiser to shortlist places for a vote.</p>}
 
       {room.status === 'voting' && (
@@ -139,11 +163,14 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
 
       {room.status === 'decided' && room.winner_place && (
         <Card>
-          <CardHeader><CardTitle>The group picked {name(room.winner_place)}</CardTitle>
-            <CardDescription>The planner (Phase 3) will build the evening and the leave-by time from here.</CardDescription></CardHeader>
+          <CardHeader><CardTitle>The group picked {name(room.winner_place)}</CardTitle></CardHeader>
           <CardContent><Totals totals={totals} name={name} final /></CardContent>
         </Card>
       )}
+      {room.status === 'decided' && room.winner_place && (origin
+        ? <PlanEvening room={room} origin={origin} places={places} members={members.length} isOrganiser={isOrganiser}
+            savedTick={planTick} onSaved={changed} />
+        : <p className="text-sm text-muted-foreground">The organiser's hostel isn't set, so the evening can't be planned yet.</p>)}
     </>
   )
 }
@@ -227,22 +254,42 @@ function MyPrefs({ roomId, onSaved }: { roomId: string; onSaved: () => void }) {
   )
 }
 
-function PickShortlist({ places, onStart }: { places: PlaceLite[]; onStart: (patch: Partial<Room>) => void }) {
+function PickShortlist({ places, onStart, origin, room }: {
+  places: PlaceLite[]; onStart: (patch: Partial<Room>) => void; origin: [number, number] | null; room: Room
+}) {
   const [picked, setPicked] = useState<number[]>([])
+  const { map, err, controls } = useCurfewMap(origin, places, room.curfew, room.outing_date)
+  const fits = (pid: number) => map?.places.find((x) => x.id === pid)?.fits
+  // places that fit before curfew first, then the rest (a late pass may still make them work)
+  const sorted = map ? [...places].sort((a, b) => Number(!fits(a.id)) - Number(!fits(b.id))) : places
   const [deadline, setDeadline] = useState('')
   const toggle = (pid: number) =>
     setPicked(picked.includes(pid) ? picked.filter((x) => x !== pid) : picked.length < MAX_SHORTLIST ? [...picked, pid] : picked)
   return (
     <Card>
       <CardHeader><CardTitle>Shortlist places to vote on</CardTitle>
-        <CardDescription>Pick 2 to {MAX_SHORTLIST}. (From Phase 3 the curfew map suggests these.)</CardDescription></CardHeader>
+        <CardDescription>Pick 2 to {MAX_SHORTLIST}. Green places can be reached and left in time for curfew; tap one on the map to pick it.</CardDescription></CardHeader>
       <CardContent className="grid gap-3">
+        {origin && (
+          <>
+            {controls}
+            <CurfewMapView origin={origin} places={places} map={map} picked={picked} onToggle={toggle} />
+            {map && (
+              <p className="text-xs text-muted-foreground">
+                Reachable within about {Math.round(map.one_way_minutes)} min each way
+                {map.estimated_zone && ' (shaded area estimated from distance until the map service key is added)'}.
+              </p>
+            )}
+            {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+          </>
+        )}
         <div className="grid max-h-64 gap-1 overflow-y-auto">
-          {places.map((p) => (
+          {sorted.map((p) => (
             <label key={p.id} className="flex items-center gap-2 rounded p-1 text-sm hover:bg-muted">
               <input type="checkbox" aria-label={p.name} checked={picked.includes(p.id)} onChange={() => toggle(p.id)}
                 disabled={!picked.includes(p.id) && picked.length >= MAX_SHORTLIST} />
               <span className="mr-auto">{p.name}</span>
+              {map && (fits(p.id) ? <Badge variant="secondary">fits curfew</Badge> : <Badge variant="outline">too far</Badge>)}
               <span className="text-xs text-muted-foreground">{p.tags.join(', ')}</span>
             </label>
           ))}

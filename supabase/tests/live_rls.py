@@ -57,6 +57,15 @@ assert call("POST", "/rest/v1/votes", tb, {"room_id": r2, "ranking": [2, 1]})[0]
 s, w = call("POST", "/rest/v1/rpc/close_vote", tb, {"rid": r2})
 assert s == 200 and w == 2, ("member may close after deadline", s, w)
 
+# planner: group prefs are combined (never one person's row), the organiser saves the plan, members read it
+s, gp = call("POST", "/rest/v1/rpc/room_group_prefs", tb, {"rid": rid})
+assert s == 200 and gp[0]["budget"] == 400 and gp[0]["food"] == "veg" and gp[0]["people"] == 3, gp
+assert call("POST", "/rest/v1/rpc/room_group_prefs", td, {"rid": rid})[1] == [], "outsider gets no group prefs"
+assert call("POST", "/rest/v1/plans", tb, {"room_id": rid, "stops": []})[0] in (401, 403), "member cannot save the plan"
+assert call("POST", "/rest/v1/plans", ta, {"room_id": rid, "stops": [], "summary": {"home_at": 1221}})[0] == 201
+assert call("GET", f"/rest/v1/plans?room_id=eq.{rid}&select=summary", tc)[1] == [{"summary": {"home_at": 1221}}]
+assert call("GET", "/rest/v1/plans", td)[1] == [], "outsider cannot read the plan"
+
 s, places = call("GET", "/rest/v1/places?select=name", None)
 assert len(places) == 25, "seed places are public"
 print("LIVE RLS CHECKS PASSED (real Supabase auth + REST)")
