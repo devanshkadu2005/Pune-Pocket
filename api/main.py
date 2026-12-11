@@ -9,7 +9,7 @@ from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from pocket import group, money, outing, planner, push, transport
+from pocket import group, learn, money, outing, planner, push, transport
 
 app = FastAPI(title="Pune Pocket logic service")
 app.add_middleware(CORSMiddleware, allow_methods=["*"], allow_headers=["*"],
@@ -215,14 +215,36 @@ def run_alerts():
         _alerts_lock.release()
 
 
+def _user(authorization: str) -> str:
+    """The signed-in caller's id, checked with Supabase (never trusted from the request body)."""
+    _service()
+    me = httpx.get(f"{SUPABASE_URL}/auth/v1/user", headers={"apikey": SERVICE_KEY, "Authorization": authorization}, timeout=10)
+    if me.status_code != 200:
+        raise HTTPException(401, "Sign in again")
+    return me.json()["id"]
+
+
+@app.post("/picks")
+def picks(authorization: str = Header()):
+    """F31 "students like you" picks from approved ratings (plus my own); new users get picks from their moods."""
+    uid, h = _user(authorization), _service()
+    get = lambda q: httpx.get(f"{SUPABASE_URL}/rest/v1/{q}", headers=h, timeout=10).json()  # noqa: E731
+    reviews = get(f"reviews?select=user_id,place_id,rating&or=(approved.eq.true,user_id.eq.{uid})")
+    places = get("places?select=id,tags")
+    moods = [p["mood"] for p in get(f"private_prefs?select=mood&user_id=eq.{uid}")]
+    ids, basis = learn.picks(reviews, uid, places, moods)
+    return {"place_ids": ids, "basis": basis}
+
+
 @app.post("/account/delete")
 def delete_account(authorization: str = Header()):
     """F35: delete the caller's account and data. Supabase only allows this with the service key, so it lives here."""
     headers = _service()
-    me = httpx.get(f"{SUPABASE_URL}/auth/v1/user", headers={"apikey": SERVICE_KEY, "Authorization": authorization}, timeout=10)
-    if me.status_code != 200:
+    try:
+        uid = _user(authorization)
+    except HTTPException:
         raise HTTPException(401, "Sign in again to delete your account")
-    r = httpx.delete(f"{SUPABASE_URL}/auth/v1/admin/users/{me.json()['id']}", headers=headers, timeout=15)
+    r = httpx.delete(f"{SUPABASE_URL}/auth/v1/admin/users/{uid}", headers=headers, timeout=15)
     if r.status_code >= 400:
         raise HTTPException(409, "Settle up first: you still owe or are owed money in a group.")
     return {"deleted": True}

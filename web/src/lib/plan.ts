@@ -3,9 +3,9 @@
 
 const API = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:8000'
 
-export async function api<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
+export async function api<T>(path: string, body: unknown, signal?: AbortSignal, token?: string): Promise<T> {
   const r = await fetch(`${API}${path}`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal,
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body), signal,
   })
   if (!r.ok) throw new Error(`Planner service error ${r.status}`)
   return r.json()

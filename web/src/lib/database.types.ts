@@ -97,14 +97,14 @@ isOneToOne: false
                   ]
                 },"crowd_reports": {
                   Row: {
-                    "at": string,"busy": number,"id": number,"place_id": number
+                    "at": string,"busy": number,"id": number,"place_id": number,"reporter": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "at"?: string,"busy": number,"id"?: number,"place_id": number
+                    "at"?: string,"busy": number,"id"?: number,"place_id": number,"reporter"?: string | null
                   }
                   Update: {
-                    "at"?: string,"busy"?: number,"id"?: number,"place_id"?: number
+                    "at"?: string,"busy"?: number,"id"?: number,"place_id"?: number,"reporter"?: string | null
                   }
                   Relationships: [
                     {
@@ -112,6 +112,12 @@ isOneToOne: false
       columns: ["place_id"]
 isOneToOne: false
       referencedRelation: "places"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "crowd_reports_reporter_fkey"
+      columns: ["reporter"]
+isOneToOne: false
+      referencedRelation: "profiles"
       referencedColumns: ["id"]
     }
                   ]
@@ -293,6 +299,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"model_params": {
+                  Row: {
+                    "n": number,"name": string,"params": NonNullable<Json>,"trained_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "n": number,"name": string,"params": NonNullable<Json>,"trained_at"?: string
+                  }
+                  Update: {
+                    "n"?: number,"name"?: string,"params"?: NonNullable<Json>,"trained_at"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"place_hours": {
                   Row: {
                     "closes": string,"opens": string,"place_id": number,"weekday": number
@@ -415,14 +435,14 @@ isOneToOne: false
                   ]
                 },"reviews": {
                   Row: {
-                    "approved": boolean,"id": number,"place_id": number,"rating": number,"tip": string | null,"user_id": string
+                    "approved": boolean,"created_at": string,"id": number,"place_id": number,"rating": number,"tip": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "approved"?: boolean,"id"?: number,"place_id": number,"rating": number,"tip"?: string | null,"user_id"?: string
+                    "approved"?: boolean,"created_at"?: string,"id"?: number,"place_id": number,"rating": number,"tip"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "approved"?: boolean,"id"?: number,"place_id"?: number,"rating"?: number,"tip"?: string | null,"user_id"?: string
+                    "approved"?: boolean,"created_at"?: string,"id"?: number,"place_id"?: number,"rating"?: number,"tip"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -441,14 +461,14 @@ isOneToOne: false
                   ]
                 },"room_members": {
                   Row: {
-                    "checked_in_at": string | null,"joined_at": string,"room_id": string,"shares_location": boolean,"user_id": string
+                    "checked_in_at": string | null,"joined_at": string,"left_at": string | null,"room_id": string,"shares_location": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "checked_in_at"?: string | null,"joined_at"?: string,"room_id": string,"shares_location"?: boolean,"user_id": string
+                    "checked_in_at"?: string | null,"joined_at"?: string,"left_at"?: string | null,"room_id": string,"shares_location"?: boolean,"user_id": string
                   }
                   Update: {
-                    "checked_in_at"?: string | null,"joined_at"?: string,"room_id"?: string,"shares_location"?: boolean,"user_id"?: string
+                    "checked_in_at"?: string | null,"joined_at"?: string,"left_at"?: string | null,"room_id"?: string,"shares_location"?: boolean,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -563,17 +583,23 @@ isOneToOne: false
                   ]
                 },"trips": {
                   Row: {
-                    "fare": number | null,"id": number,"km": number | null,"minutes": number | null,"predicted_fare": number | null,"route": string | null,"started_at": string | null,"vehicle": string | null
+                    "depart_hour": number | null,"fare": number | null,"id": number,"km": number | null,"minutes": number | null,"place_id": number | null,"predicted_fare": number | null,"route": string | null,"started_at": string | null,"vehicle": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "fare"?: number | null,"id"?: number,"km"?: number | null,"minutes"?: number | null,"predicted_fare"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
+                    "depart_hour"?: number | null,"fare"?: number | null,"id"?: number,"km"?: number | null,"minutes"?: number | null,"place_id"?: number | null,"predicted_fare"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
                   }
                   Update: {
-                    "fare"?: number | null,"id"?: number,"km"?: number | null,"minutes"?: number | null,"predicted_fare"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
+                    "depart_hour"?: number | null,"fare"?: number | null,"id"?: number,"km"?: number | null,"minutes"?: number | null,"place_id"?: number | null,"predicted_fare"?: number | null,"route"?: string | null,"started_at"?: string | null,"vehicle"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "trips_place_id_fkey"
+      columns: ["place_id"]
+isOneToOne: false
+      referencedRelation: "places"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"votes": {
                   Row: {
@@ -616,6 +642,14 @@ isOneToOne: false
 "crowd_avg":
 { Args: { "pid": number }; Returns: number
                            },
+"crowd_by_hour":
+{ Args: { "dow": number,"pid": number }; Returns: {
+              "hour": number,"level": number,"reports": number
+            }[]
+                           },
+"data_quality":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "delete_my_data":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -644,6 +678,16 @@ isOneToOne: false
 "my_groups":
 { Args: Record<PropertyKey, never>; Returns: {
               "id": string,"last_outing": string,"members": number,"name": string
+            }[]
+                           },
+"place_ratings":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "place_id": number,"rating": number,"reviews": number
+            }[]
+                           },
+"place_tips":
+{ Args: { "pid": number }; Returns: {
+              "at": string,"name": string,"rating": number,"tip": string
             }[]
                            },
 "room_ballot_count":

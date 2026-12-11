@@ -2,8 +2,12 @@
 and says so, so the app can label estimates as estimates."""
 import csv
 import json
+import os
+import time
 from functools import lru_cache
 from pathlib import Path
+
+import httpx
 
 from pocket.transport import fare_multiplier, fit_fare
 
@@ -19,8 +23,42 @@ def _rows(path: Path) -> list[dict]:
         return [r for r in csv.DictReader(f) if any((v or "").strip() for v in r.values())]
 
 
-@lru_cache
+_learned: tuple[float, dict] = (0.0, {})
+LEARNED_TTL_S = 600
+
+
+def learned() -> dict:
+    """F28 model_params refit weekly from logged trips: {name: params}. Cached 10 min; {} if not configured or down."""
+    global _learned
+    url, key = os.environ.get("SUPABASE_URL"), os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+    if not (url and key) or time.time() - _learned[0] < LEARNED_TTL_S:
+        return _learned[1]
+    try:
+        r = httpx.get(f"{url}/rest/v1/model_params?select=name,params", headers={"apikey": key, "Authorization": f"Bearer {key}"}, timeout=5)
+        r.raise_for_status()
+        _learned = (time.time(), {x["name"]: x["params"] for x in r.json()})
+    except (httpx.HTTPError, ValueError, KeyError):
+        _learned = (time.time(), _learned[1])
+    return _learned[1]
+
+
 def fare_models(data: Path = DATA) -> tuple[dict, dict[str, str]]:
+    """Sheet/default fares, scaled by what logged trips actually cost (F28) once a vehicle has enough trips."""
+    models, source = _sheet_fares(data)
+    factor = learned().get("fare_factor", {})
+    if not factor:
+        return models, source
+    models, source = {k: dict(v) for k, v in models.items()}, dict(source)
+    for v, f in factor.items():
+        if v in models:
+            models[v]["base"] *= f
+            models[v]["rate"] *= f
+            source[v] += f", corrected by logged trips (x{f})"
+    return models, source
+
+
+@lru_cache
+def _sheet_fares(data: Path = DATA) -> tuple[dict, dict[str, str]]:
     """Returns (models, source per vehicle). Fits fare = base + rate*km from day quotes and a night multiplier."""
     models = {k: v for k, v in json.loads((data / "fare_defaults.json").read_text()).items() if not k.startswith("_")}
     source = {v: "placeholder" for v in models}
@@ -41,8 +79,17 @@ def fare_models(data: Path = DATA) -> tuple[dict, dict[str, str]]:
     return models, source
 
 
-@lru_cache
 def travel_ranges(data: Path = DATA) -> dict[str, dict[int, tuple[float, float]]]:
+    """Team's ranges, with ranges measured from real trips home (F28) added on top."""
+    out = {k: dict(v) for k, v in _sheet_ranges(data).items()}
+    for place, slots in learned().get("travel_ranges", {}).items():
+        for h, (lo, hi) in slots.items():
+            out.setdefault(place, {})[int(h)] = (float(lo), float(hi))
+    return out
+
+
+@lru_cache
+def _sheet_ranges(data: Path = DATA) -> dict[str, dict[int, tuple[float, float]]]:
     """{place name (lowercase): {depart hour: (low_min, high_min)}} from Google Maps 'depart at' ranges."""
     out: dict[str, dict[int, tuple[float, float]]] = {}
     for r in _rows(data / "travel_times.csv"):

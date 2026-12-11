@@ -1,7 +1,7 @@
 // Hash routes, so a room link works from WhatsApp with no server routing: https://host/#/room/<uuid>
 import { useEffect, useState } from 'react'
 
-export type Route = { name: 'home' } | { name: 'discover' } | { name: 'settings' } | { name: 'room'; id: string } | { name: 'money'; id?: string }
+export type Route = { name: 'home' } | { name: 'discover' } | { name: 'settings' } | { name: 'room'; id: string } | { name: 'money'; id?: string } | { name: 'admin' }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -10,6 +10,7 @@ export function parseRoute(hash: string): Route {
   if (a === 'room' && b && UUID.test(b)) return { name: 'room', id: b.toLowerCase() }
   if (a === 'discover') return { name: 'discover' }
   if (a === 'settings') return { name: 'settings' }
+  if (a === 'admin') return { name: 'admin' }
   if (a === 'money') return b && UUID.test(b) ? { name: 'money', id: b.toLowerCase() } : { name: 'money' }
   return { name: 'home' }
 }

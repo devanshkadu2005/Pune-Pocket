@@ -13,6 +13,7 @@ import { CurfewMapView, useCurfewMap } from './CurfewMap'
 import { selectClass } from './Home'
 import { Guardian } from './Guardian'
 import { AddExpense } from './Money'
+import { parseTalk } from '@/lib/talk'
 import { PlanEvening } from './Plan'
 
 const MOODS = ['food', 'shopping', 'chill', 'sightseeing'] as const
@@ -214,6 +215,8 @@ function MyPrefs({ roomId, onSaved }: { roomId: string; onSaved: () => void }) {
   const [p, setP] = useState<Partial<Tables<'private_prefs'>>>({ food: 'any', mood: 'food' })
   const [saved, setSaved] = useState(false)
   const [err, setErr] = useState('')
+  const [talk, setTalk] = useState('')
+  const [heard, setHeard] = useState('')
   useEffect(() => {
     supabase.from('private_prefs').select('*').eq('room_id', roomId).maybeSingle()
       .then(({ data }) => { if (data) { setP(data); setSaved(true) } })
@@ -236,6 +239,19 @@ function MyPrefs({ roomId, onSaved }: { roomId: string; onSaved: () => void }) {
       <CardHeader><CardTitle>Your preferences</CardTitle>
         <CardDescription>Only you can see these. Friends see just the group's budget range.</CardDescription></CardHeader>
       <CardContent>
+        <div className="mb-3 grid gap-1.5">
+          <Label htmlFor="talk">Or just describe it</Label>
+          <div className="flex gap-2">
+            <Input id="talk" value={talk} maxLength={200} onChange={(e) => setTalk(e.target.value)} placeholder="cheap chill evening, veg, back by 9:30" />
+            <Button type="button" variant="outline" disabled={!talk.trim()} onClick={() => {
+              const r = parseTalk(talk)
+              setP({ ...p, ...(r.budget && { budget: r.budget }), ...(r.food && { food: r.food }), ...(r.mood && { mood: r.mood }) })
+              const bits = [r.budget && `₹${r.budget}`, r.food, r.mood, r.people && `${r.people} people`, r.backBy && `back by ${r.backBy}`].filter(Boolean)
+              setHeard(bits.length ? `Filled in: ${bits.join(', ')}. Check it, then save.${r.backBy ? ' The curfew is set by the hostel; the organiser plans around it.' : ''}` : "Couldn't pick anything out. Fill the form instead.")
+            }}>Fill</Button>
+          </div>
+          {heard && <p role="status" className="text-xs text-muted-foreground">{heard}</p>}
+        </div>
         <form onSubmit={save} className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="budget">Max budget (₹ per person)</Label>

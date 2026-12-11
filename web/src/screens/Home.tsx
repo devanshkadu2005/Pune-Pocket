@@ -26,7 +26,7 @@ export default function Home({ userId }: { userId: string }) {
     supabase.from('profiles').select('*').eq('id', userId).single().then(({ data }) => setProfile(data))
     supabase.from('hostels').select('*').order('name').then(({ data }) => setHostels(data ?? []))
     supabase.from('rooms').select('*').order('outing_date', { ascending: false }).then(({ data }) => setRooms(data ?? []))
-    supabase.rpc('my_groups').then(({ data }) => setGroups((data ?? []).map((g) => ({ id: g.id, name: g.name, members: Number(g.members) }))))
+    supabase.rpc('my_groups', undefined, { get: true }).then(({ data }) => setGroups((data ?? []).map((g) => ({ id: g.id, name: g.name, members: Number(g.members) }))))
   }, [userId])
 
   const hostel = hostels.find((h) => h.id === profile?.hostel_id)

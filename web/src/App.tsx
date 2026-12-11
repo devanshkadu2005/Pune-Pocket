@@ -1,24 +1,49 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Button } from '@/components/ui/button'
-import { supabase } from '@/lib/supabase'
+import { DATA_CACHE, supabase } from '@/lib/supabase'
 import { useRoute } from '@/lib/route'
+import { LANGS, setLang, useT, type Lang } from '@/lib/i18n'
+import { flush, pending } from '@/lib/outbox'
 import Login from '@/screens/Login'
 import Home from '@/screens/Home'
 const RoomScreen = lazy(() => import('@/screens/Room')) // map + planner load only when an outing is opened
-import Discover from '@/screens/Discover'
+const Discover = lazy(() => import('@/screens/Discover'))
 const Settings = lazy(() => import('@/screens/Settings'))
 const Money = lazy(() => import('@/screens/Money'))
+const Admin = lazy(() => import('@/screens/Admin'))
 
 export default function App() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const route = useRoute()
+  const t = useT()
+  const [admin, setAdmin] = useState(false)
+  const [online, setOnline] = useState(() => navigator.onLine)
+  const [synced, setSynced] = useState('')
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
     return () => data.subscription.unsubscribe()
   }, [])
+
+  useEffect(() => {
+    if (!session) return
+    supabase.from('profiles').select('is_admin, language').eq('id', session.user.id).single().then(({ data }) => {
+      setAdmin(!!data?.is_admin)
+      if (data?.language && !localStorage.getItem('pp-lang')) setLang(data.language as Lang)
+    })
+    const sync = async () => {
+      setOnline(navigator.onLine)
+      if (!navigator.onLine || !pending().length) return
+      const r = await flush()
+      setSynced(r.sent || r.rejected.length ? `Synced ${r.sent} saved expense${r.sent === 1 ? '' : 's'}${r.rejected.length ? `; ${r.rejected.length} refused: ${r.rejected[0]}` : ''}.` : '')
+    }
+    sync()
+    addEventListener('online', sync)
+    addEventListener('offline', sync)
+    return () => { removeEventListener('online', sync); removeEventListener('offline', sync) }
+  }, [session])
 
   if (session === undefined) return <p className="p-6 text-muted-foreground">Loading…</p>
   if (!session) return <Login />
@@ -27,16 +52,24 @@ export default function App() {
     <div className="mx-auto min-h-dvh max-w-md">
       <nav className="flex items-center gap-1 border-b px-4 py-2">
         <a href="#/" className="mr-auto font-bold">Pune Pocket</a>
-        <Button variant="ghost" size="sm" asChild><a href="#/discover">Discover</a></Button>
-        <Button variant="ghost" size="sm" asChild><a href="#/money">Money</a></Button>
-        <Button variant="ghost" size="sm" asChild><a href="#/settings">Settings</a></Button>
-        <Button variant="ghost" size="sm" onClick={() => supabase.auth.signOut()}>Sign out</Button>
+        <Button variant="ghost" size="sm" asChild><a href="#/discover">{t('Discover')}</a></Button>
+        <Button variant="ghost" size="sm" asChild><a href="#/money">{t('Money')}</a></Button>
+        <Button variant="ghost" size="sm" asChild><a href="#/settings">{t('Settings')}</a></Button>
+        {admin && <Button variant="ghost" size="sm" asChild><a href="#/admin">{t('Admin')}</a></Button>}
+        <select aria-label={t('Language')} className="h-8 rounded-md bg-transparent px-1 text-sm" value={t.lang}
+          onChange={(e) => { setLang(e.target.value as Lang); supabase.from('profiles').update({ language: e.target.value }).eq('id', session.user.id).then() }}>
+          {LANGS.map(([l, n]) => <option key={l} value={l}>{n}</option>)}
+        </select>
+        <Button variant="ghost" size="sm" onClick={async () => { await caches?.delete(DATA_CACHE); supabase.auth.signOut() }}>{t('Sign out')}</Button>
       </nav>
+      {!online && <p role="status" className="bg-amber-100 px-4 py-2 text-sm text-amber-900">{t("You're offline. Changes will sync when you're back online.")}</p>}
+      {synced && <p role="status" className="bg-emerald-50 px-4 py-2 text-sm text-emerald-900">{synced}</p>}
       <main className="flex flex-col gap-4 p-4">
         {route.name === 'room' ? <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><RoomScreen id={route.id} userId={session.user.id} /></Suspense>
-          : route.name === 'discover' ? <Discover />
+          : route.name === 'discover' ? <Suspense fallback={null}><Discover /></Suspense>
           : route.name === 'settings' ? <Suspense fallback={null}><Settings userId={session.user.id} /></Suspense>
           : route.name === 'money' ? <Suspense fallback={null}><Money userId={session.user.id} groupId={route.id} /></Suspense>
+          : route.name === 'admin' ? <Suspense fallback={null}><Admin /></Suspense>
           : <Home userId={session.user.id} />}
       </main>
     </div>

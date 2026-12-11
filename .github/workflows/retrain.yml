@@ -1,0 +1,18 @@
+# F28: refit trip-time ranges and fare corrections from logged trips every Monday 03:00 IST.
+# Needs repository secrets SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.
+name: retrain
+on:
+  schedule: [{ cron: "30 21 * * 0" }]
+  workflow_dispatch:
+jobs:
+  retrain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r api/requirements.txt
+      - run: cd api && python -m pocket.retrain
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}

@@ -6,11 +6,12 @@ import {
   HOSTEL_CHECK_M, SOS_DIAL, arrivalAfter, countdown, groupCentre, lateMessage, mapsLink, metres, straggler, waNumber, whatsappLink,
 } from '@/lib/guardian'
 import { api, curfewAfter, fmtMin, toMin, type OutingPlan } from '@/lib/plan'
+import { useT } from '@/lib/i18n'
 import { alertsOn, needsHomeScreen, pushSupported, turnOnAlerts } from '@/lib/push'
 import { supabase, type Room } from '@/lib/supabase'
 import type { MapPlace } from './CurfewMap'
 
-type Member = { user_id: string; checked_in_at: string | null; shares_location: boolean }
+type Member = { user_id: string; checked_in_at: string | null; shares_location: boolean; left_at: string | null }
 type Spot = { user_id: string; lat: number | null; lng: number | null; at: string }
 type Sos = { id: number; user_id: string; lat: number | null; lng: number | null; at: string }
 type Risk = { typical_min: number; p90_min: number; leave_by: number; risk: number; level: 'green' | 'amber' | 'red'; measured: boolean }
@@ -38,7 +39,9 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
   room: Room; userId: string; names: Record<string, string>; places: MapPlace[]; hostel: [number, number] | null
   isOrganiser: boolean; onEnd: () => void
 }) {
+  const t = useT()
   const [now, setNow] = useState(() => new Date())
+  const [crowd, setCrowd] = useState('')
   const [plan, setPlan] = useState<OutingPlan | null>(null)
   const [planLeave, setPlanLeave] = useState<Date | null>(null)
   const [members, setMembers] = useState<Member[]>([])
@@ -53,7 +56,7 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
   const load = useCallback(async () => {
     const [p, m, l, s] = await Promise.all([
       supabase.from('plans').select('summary,leave_by').eq('room_id', room.id).order('created_at', { ascending: false }).limit(1).maybeSingle(),
-      supabase.from('room_members').select('user_id,checked_in_at,shares_location').eq('room_id', room.id),
+      supabase.from('room_members').select('user_id,checked_in_at,shares_location,left_at').eq('room_id', room.id),
       supabase.from('locations').select('user_id,lat,lng,at').eq('room_id', room.id),
       supabase.from('sos_alerts').select('id,user_id,lat,lng,at').eq('room_id', room.id).is('resolved_at', null).order('at'),
     ])
@@ -123,6 +126,12 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
     load()
   }
 
+  async function act(q: PromiseLike<{ error: { message: string } | null }>) {
+    const { error } = await q
+    setErr(error?.message ?? '')
+    load()
+  }
+
   async function checkIn() {
     setErr('')
     const pos = myPos ?? (await onePosition())
@@ -160,9 +169,9 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
           <p className="font-semibold">SOS from {name(a.user_id)} at {clock(a.at)}</p>
           <div className="flex flex-wrap gap-2">
             {a.lat != null && a.lng != null && (
-              <Button size="sm" variant="outline" asChild><a href={mapsLink(a.lat, a.lng)} target="_blank" rel="noreferrer">Open location</a></Button>
+              <Button size="sm" variant="outline" asChild><a href={mapsLink(a.lat, a.lng)} target="_blank" rel="noreferrer">{t('Open location')}</a></Button>
             )}
-            {a.user_id !== userId && <Button size="sm" variant="destructive" asChild><a href={SOS_DIAL}>Call 112</a></Button>}
+            {a.user_id !== userId && <Button size="sm" variant="destructive" asChild><a href={SOS_DIAL}>{t('Call 112')}</a></Button>}
             {a.user_id === userId && a.lat != null && a.lng != null && me.contacts.map((c) => (
               <Button key={c.phone} size="sm" variant="outline" asChild>
                 <a href={whatsappLink(`SOS: I need help. My location: ${mapsLink(a.lat!, a.lng!)}`, waNumber(c.phone))} target="_blank" rel="noreferrer">
@@ -198,10 +207,29 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
             <div className="grid grid-cols-2 gap-2">
               <Button variant="outline" asChild>
                 <a href={whatsappLink(lateMsg, me.contacts[0] && waNumber(me.contacts[0].phone))} target="_blank" rel="noreferrer">
-                  Running late{me.contacts[0] ? ` → ${me.contacts[0].name}` : ''}</a>
+                  {t('Running late')}{me.contacts[0] ? ` → ${me.contacts[0].name}` : ''}</a>
               </Button>
-              <Button variant="destructive" onClick={raiseSos}>SOS</Button>
+              <Button variant="destructive" onClick={raiseSos}>{t('SOS')}</Button>
             </div>
+            {mine && (mine.left_at
+              ? <p className="text-sm text-muted-foreground">Left at {clock(mine.left_at)}. Tap “I'm back” when you reach the hostel: the trip time helps everyone's next estimate.</p>
+              : <Button variant="secondary" onClick={() => act(supabase.from('room_members').update({ left_at: new Date().toISOString() }).eq('room_id', room.id).eq('user_id', userId))}>
+                  {t("We're leaving now")}</Button>)}
+            {lastStop && (
+              <div className="grid gap-1.5">
+                <p className="text-sm font-medium">{t('How busy is it here?')} <span className="font-normal text-muted-foreground">({lastStop.name})</span></p>
+                <div className="flex gap-1" role="group" aria-label="How busy, 1 quiet to 5 packed">
+                  {[1, 2, 3, 4, 5].map((b) => (
+                    <Button key={b} size="sm" variant="outline" className="flex-1" aria-label={`${b} of 5${b === 1 ? ', quiet' : b === 5 ? ', packed' : ''}`}
+                      onClick={async () => {
+                        const { error } = await supabase.from('crowd_reports').insert({ place_id: lastStop.id, busy: b })
+                        setCrowd(error ? error.message : 'Thanks! Others will see how busy it gets.')
+                      }}>{b}</Button>
+                  ))}
+                </div>
+                {crowd && <p role="status" className="text-xs text-muted-foreground">{crowd}</p>}
+              </div>
+            )}
             {!me.contacts.length && <p className="text-xs text-muted-foreground">Add your warden's or a parent's number in <a className="underline" href="#/settings">Settings</a> to message them in one tap.</p>}
             <AlertsOptIn />
           </CardContent>
@@ -210,7 +238,7 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
 
       {room.status === 'active' && (
         <Card>
-          <CardHeader><CardTitle>Buddy check</CardTitle>
+          <CardHeader><CardTitle>{t('Buddy check')}</CardTitle>
             <CardDescription>Off unless you turn it on. Only this outing's members see it, and it stops when you're back.</CardDescription></CardHeader>
           <CardContent className="grid gap-2">
             {!mine?.checked_in_at && (
@@ -238,7 +266,7 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
       )}
 
       <Card>
-        <CardHeader><CardTitle>Who's back ({back} of {members.length})</CardTitle></CardHeader>
+        <CardHeader><CardTitle>{t("Who's back")} ({back} of {members.length})</CardTitle></CardHeader>
         <CardContent className="grid gap-2">
           <ul className="grid gap-1">
             {members.map((m) => {
@@ -253,9 +281,9 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
               )
             })}
           </ul>
-          {room.status === 'active' && !mine?.checked_in_at && <Button onClick={checkIn}>I'm back at the hostel</Button>}
+          {room.status === 'active' && !mine?.checked_in_at && <Button onClick={checkIn}>{t("I'm back at the hostel")}</Button>}
           {room.status === 'done' && <p className="text-sm text-muted-foreground">This outing is over. Shared locations have been deleted.</p>}
-          {room.status === 'active' && isOrganiser && <Button variant="outline" onClick={onEnd}>End the outing for everyone</Button>}
+          {room.status === 'active' && isOrganiser && <Button variant="outline" onClick={onEnd}>{t('End the outing for everyone')}</Button>}
         </CardContent>
       </Card>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}

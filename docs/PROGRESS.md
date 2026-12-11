@@ -133,7 +133,35 @@ Found and fixed during the checks: anyone who knew a group's id could add themse
 membership only comes from joining an outing); a waiting payment could be confirmed twice; the category picker kept the
 last expense's category; CSV dates and month totals used UTC instead of Indian time.
 
-## Phases 6–7: not started (learning, PWA + offline, i18n, admin, evaluation)
+## Phase 6 — learning, offline app, languages, admin: COMPLETE
+
+Walked through at phone size: "cheap chill evening for 4, veg, back by 9:30" filled ₹300 / veg / chill → switched the
+app to Hindi and Marathi → started an outing, tapped "We're leaving now" and "I'm back" 29 minutes later → one
+anonymous trip appeared in the admin's data-quality panel → reported FC Road busy (4/5); a second report within 30
+minutes was refused → rated FC Road with a tip, the admin approved it, it showed on Discover with a first name only →
+the admin saved hours and verified the place → with the network cut, an expense was saved on the phone and sent when it
+came back; balances, settle-up and history still showed offline → after a friend rated places, "Picked for you" showed
+places from students with similar ratings → the weekly retraining job ran against the real database.
+
+| Feature | State | Evidence |
+| --- | --- | --- |
+| F27 trip logging: "We're leaving now" + "I'm back" + the ride expense → one anonymous trip | done; trips under 3 or over 240 minutes are ignored | `rls_test.sql`, browser |
+| F28 weekly retraining: clean trips → per-place time ranges + fare correction per vehicle | done (`pocket/retrain.py`, GitHub Actions every Monday); nothing changes until a place or vehicle has 5 clean trips | `test_phase6.py`; ran on the local database |
+| F29 crowd reports: one tap, chart by hour for today's weekday, older reports count less | done; one report per person per place per 30 min, no back-dating | `rls_test.sql`, browser |
+| F30 reviews and tips, moderated | done; tips show a first name only | `rls_test.sql`, browser |
+| F31 "students like you" picks | done; new users get picks from their usual moods; places with no rating link are never picked | `test_phase6.py`, browser |
+| F32 installable + offline | done: manifest + icons, app shell cached by the service worker, last-seen data cached by the app, expenses queued offline | browser (network cut by test code); **not yet installed on a real phone** |
+| F33 English, Hindi, Marathi | done for navigation and the outing-night actions; other text stays English. **The Hindi and Marathi are a first draft: a native speaker must check them** | `phase6.test.ts`, browser |
+| F34 admin panel | done: data quality, review moderation, hours, verification, events; every write is also checked by the database | `rls_test.sql`, browser |
+| F5 talk-to-plan | done on the phone with no AI service, so nothing personal leaves the device (Gemini not needed) | `phase6.test.ts`, browser |
+
+Found and fixed during the checks: the service worker could not reach the database from the browser, so every read
+failed (data caching moved into the app); read-only database functions were not cached offline (now read with GET);
+"Picked for you" showed places with no similarity at all; the API's auto-reload kept serving old code.
+
+To make someone an admin: run `update profiles set is_admin = true where id = '<their user id>';` in the Supabase SQL editor.
+
+## Phase 7: not started (evaluation scripts, demo script, report checklist)
 
 Not real yet: no fare/travel-time/metro/OCR data collected — no model output may go in the report.
 

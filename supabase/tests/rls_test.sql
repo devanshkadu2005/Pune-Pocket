@@ -12,6 +12,7 @@ alter default privileges in schema public grant all on tables to authenticated;
 \i /s/migrations/0004_phase3_planner.sql
 \i /s/migrations/0005_phase4_guardian.sql
 \i /s/migrations/0006_phase5_money.sql
+\i /s/migrations/0007_phase6_learning.sql
 \i /s/seed.sql
 do $$ begin assert (select count(*) from places) = 25, 'seed must load 25 places'; end $$;
 delete from places;
@@ -301,4 +302,53 @@ do $$ declare g uuid := (select group_id from rooms where id = '11111111-1111-11
   assert (select count(*) from group_balances(g) where name = 'Deleted user') = 1, 'kept as deleted user';
   assert jsonb_array_length(export_my_data()->'expenses') = 3, 'export has my 3 expenses';
 end $$;
+-- ---------- Phase 6: learning, reviews, admin ----------
+reset role;
+insert into places(id,name,loc,price_min,verified) values (4,'Tulsi Baug','POINT(73.85 18.51)',100,false) on conflict do nothing;
+insert into rooms(id, organiser, status) values ('88888888-8888-8888-8888-888888888888','00000000-0000-0000-0000-00000000000a','active');
+insert into room_members(room_id,user_id) values ('88888888-8888-8888-8888-888888888888','00000000-0000-0000-0000-00000000000a');
+insert into plans(room_id, stops, summary) values ('88888888-8888-8888-8888-888888888888', '[]',
+  '{"stops":[{"id":4,"name":"Tulsi Baug"}],"legs":[{"from":4,"to":"home","mode":"ride","km":6.2,"minutes":24,"per_person":45,"mix":{"auto":1}}]}');
+set role authenticated;
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
+-- F27 leaving at 21:00, back 31 minutes later → one anonymous trip; a 1-minute "trip" is ignored
+update room_members set left_at = now() - interval '31 minutes' where room_id = '88888888-8888-8888-8888-888888888888' and user_id = auth.uid();
+update room_members set checked_in_at = now() where room_id = '88888888-8888-8888-8888-888888888888' and user_id = auth.uid();
+reset role;
+do $$ begin
+  assert (select count(*) from trips) = 1 and (select round(minutes) from trips) = 31 and (select vehicle from trips) = 'auto'
+     and (select route from trips) = 'Tulsi Baug → hostel' and (select km from trips) = 6.2, 'trip logged at check-in';
+end $$;
+set role authenticated;
+-- F29 crowd: one report per place per 30 min; averages by hour; no back-dating
+do $$ begin
+  insert into crowd_reports(place_id, busy, at) values (4, 4, '2000-01-01');
+  assert (select count(*) from crowd_reports) = 0, 'reports are not readable one by one';
+  assert (select hour from crowd_by_hour(4, extract(dow from now() at time zone 'Asia/Kolkata')::int)) = extract(hour from now() at time zone 'Asia/Kolkata'), 'no back-dating';
+  begin insert into crowd_reports(place_id, busy) values (4, 5); assert false, 'rate limit';
+  exception when raise_exception then null; end;
+  assert (select level from crowd_by_hour(4, extract(dow from now() at time zone 'Asia/Kolkata')::int)) = 4;
+end $$;
+-- F30 reviews: my unapproved review is mine alone; tips show after approval with a first name, never an id
+insert into reviews(place_id, rating, tip) values (4, 5, 'Get the misal before 8');
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin
+  assert (select count(*) from reviews) = 0, 'others cannot read unapproved reviews';
+  assert (select count(*) from place_tips(4)) = 0, 'unapproved tips hidden';
+  update reviews set approved = true;
+  begin insert into reviews(place_id, rating, approved) values (4, 1, true); assert false, 'cannot self-approve';
+  exception when insufficient_privilege then null; end;
+  begin perform data_quality(); assert false, 'admins only'; exception when insufficient_privilege then null; end;
+  begin insert into model_params(name, params, n) values ('x', '{}', 1); assert false, 'models written by the job only';
+  exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+update profiles set is_admin = true where id = '00000000-0000-0000-0000-00000000000b';
+set role authenticated;
+do $$ begin
+  update reviews set approved = true where place_id = 4;
+  assert (select tip from place_tips(4)) = 'Get the misal before 8' and (select reviews from place_ratings() where place_id = 4) = 1;
+  assert (select (data_quality()->>'trips_logged')::int) = 1 and (data_quality()->>'unverified_places')::int >= 1, 'admin sees data quality';
+end $$;
+reset role;
 select 'ALL RLS CHECKS PASSED' as result;

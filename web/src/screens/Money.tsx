@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { allocate, billTotal, inr, itemWeights, parseBill, parseUpi, settle, toCsv, upiLink } from '@/lib/money'
+import { enqueue, isNetworkError } from '@/lib/outbox'
 import { showDate } from '@/lib/route'
 import { supabase } from '@/lib/supabase'
 import { selectClass } from './Home'
@@ -43,6 +44,12 @@ export function AddExpense({ groupId, roomId, members, userId, onAdded }: {
   const [ocr, setOcr] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    const clear = () => setOcr((m) => (m.startsWith('No internet') ? '' : m))   // the app shows "Synced" once the outbox is sent
+    addEventListener('online', clear)
+    return () => removeEventListener('online', clear)
+  }, [])
 
   const amt = r2(num(amount))
   const name = (u: string) => members.find((m) => m.user_id === u)?.name ?? '?'
@@ -105,14 +112,19 @@ export function AddExpense({ groupId, roomId, members, userId, onAdded }: {
     const people: Record<string, { paid: number; share: number }> = {}
     for (const [u, s] of Object.entries(shares)) people[u] = { paid: 0, share: s }
     for (const [u, p] of Object.entries(payments)) people[u] = { share: people[u]?.share ?? 0, paid: p }
-    const { error } = await supabase.rpc('add_expense', {
+    const args = {
       // p_room null = not tied to one outing (the SQL accepts it; generated types do not know)
       p_group: groupId, p_room: roomId as string, p_amount: amt, p_description: desc.slice(0, 120), p_category: category,
       p_people: people, p_items: mode === 'items' ? items : [],
-    })
+    }
+    const { error } = navigator.onLine ? await supabase.rpc('add_expense', args) : { error: { message: 'offline' } }
     setBusy(false)
-    if (error) return setErr(error.message)
-    setAmount(''); setDesc(''); setItems([]); setWeights({}); setPaid({}); setSeveral(false); setOcr(''); setMode('equal'); setInSplit(null); setCategory('food')
+    if (error && isNetworkError(error)) {
+      enqueue('add_expense', args)
+      setOcr(`No internet: saved on this phone, it will be added when you're back online.`)
+    } else if (error) return setErr(error.message)
+    setAmount(''); setDesc(''); setItems([]); setWeights({}); setPaid({}); setSeveral(false); setMode('equal'); setInSplit(null); setCategory('food')
+    if (!error) setOcr('')
     onAdded?.()
   }
 
@@ -219,7 +231,7 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
   const [err, setErr] = useState('')
   const load = useCallback(async () => {
     const [b, s, e] = await Promise.all([
-      supabase.rpc('group_balances', { gid: groupId }),
+      supabase.rpc('group_balances', { gid: groupId }, { get: true }),
       supabase.from('settlements').select('id, from_user, to_user, amount, paid, created_at').eq('group_id', groupId).order('created_at', { ascending: false }).limit(50),
       supabase.from('expenses').select('id, amount, description, category, created_at, created_by, payer').eq('group_id', groupId).order('created_at', { ascending: false }).limit(50),
     ])
@@ -394,7 +406,7 @@ type Group = { id: string; name: string; members: number; last_outing: string | 
 
 export default function MoneyScreen({ userId, groupId }: { userId: string; groupId?: string }) {
   const [groups, setGroups] = useState<Group[] | null>(null)
-  useEffect(() => { supabase.rpc('my_groups').then(({ data }) => setGroups((data ?? []).map((g) => ({ ...g, members: Number(g.members) })))) }, [])
+  useEffect(() => { supabase.rpc('my_groups', undefined, { get: true }).then(({ data }) => setGroups((data ?? []).map((g) => ({ ...g, members: Number(g.members) })))) }, [])
   const gid = groupId ?? groups?.[0]?.id
   return (
     <>

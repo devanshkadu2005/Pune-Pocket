@@ -29,6 +29,7 @@ python supabase/tests/demo_friends.py join <room_id>   # 2 test friends join + e
 python supabase/tests/demo_friends.py vote <room_id>   # they vote once voting is open
 python supabase/tests/demo_friends.py share|sos|back|pay <room_id> <1|2> ...   # friends during an active outing
 python supabase/tests/live_alerts.py          # schedule -> API -> encrypted push -> fake phone (API on 0.0.0.0)
+cd api && python -m pocket.retrain           # F28 refit from logged trips (also weekly in .github/workflows/retrain.yml)
 npx supabase stop                             # free the memory when done
 ```
 
