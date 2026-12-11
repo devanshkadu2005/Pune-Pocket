@@ -66,3 +66,6 @@ export function describeLeg(l: Leg) {
   const mix = Object.entries(l.mix ?? {}).filter(([, n]) => n > 0).map(([v, n]) => `${n} ${v}${n > 1 ? 's' : ''}`)
   return mix.join(' + ') || 'Ride'
 }
+
+/** Clock time on an evening outing's timeline: morning hours mean after midnight (00:30 → 24:30). */
+export const evening = (min: number) => (min < 12 * 60 ? min + 1440 : min)

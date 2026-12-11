@@ -23,7 +23,33 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "bill_item_claims": {
+            "alerts_sent": {
+                  Row: {
+                    "at": string,"kind": string,"room_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"kind": string,"room_id": string,"user_id": string
+                  }
+                  Update: {
+                    "at"?: string,"kind"?: string,"room_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "alerts_sent_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "alerts_sent_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"bill_item_claims": {
                   Row: {
                     "item_id": string,"user_id": string
                   }
@@ -237,14 +263,14 @@ isOneToOne: false
                   ]
                 },"locations": {
                   Row: {
-                    "at": string,"pos": unknown,"room_id": string,"user_id": string
+                    "at": string,"lat": number | null,"lng": number | null,"pos": unknown,"room_id": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "at"?: string,"pos": unknown,"room_id": string,"user_id"?: string
+                    "at"?: string,"lat"?: never,"lng"?: never,"pos": unknown,"room_id": string,"user_id"?: string
                   }
                   Update: {
-                    "at"?: string,"pos"?: unknown,"room_id"?: string,"user_id"?: string
+                    "at"?: string,"lat"?: never,"lng"?: never,"pos"?: unknown,"room_id"?: string,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -503,6 +529,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"sos_alerts": {
+                  Row: {
+                    "at": string,"id": number,"lat": number | null,"lng": number | null,"pos": unknown,"resolved_at": string | null,"room_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at"?: string,"id"?: number,"lat"?: never,"lng"?: never,"pos"?: unknown,"resolved_at"?: string | null,"room_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "at"?: string,"id"?: number,"lat"?: never,"lng"?: never,"pos"?: unknown,"resolved_at"?: string | null,"room_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "sos_alerts_room_id_fkey"
+      columns: ["room_id"]
+isOneToOne: false
+      referencedRelation: "rooms"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "sos_alerts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"trips": {
                   Row: {
                     "fare": number | null,"id": number,"km": number | null,"minutes": number | null,"predicted_fare": number | null,"route": string | null,"started_at": string | null,"vehicle": string | null
@@ -557,6 +609,14 @@ isOneToOne: false
                            },
 "delete_my_data":
 { Args: Record<PropertyKey, never>; Returns: undefined
+                           },
+"due_alerts":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "body": string,"endpoint": string,"keys": Json,"title": string,"url": string,"user_id": string
+            }[]
+                           },
+"export_my_data":
+{ Args: Record<PropertyKey, never>; Returns: Json
                            },
 "is_admin":
 { Args: Record<PropertyKey, never>; Returns: boolean

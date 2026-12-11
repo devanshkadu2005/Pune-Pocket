@@ -88,7 +88,30 @@ one 682 KB bundle (room screen now loads on demand: 144 KB gzipped first load).
 Every number the planner shows today is built on placeholders: fares, travel times, opening hours, prices and
 place coordinates are not collected yet, and the screen says so under each plan.
 
-## Phases 4–7: not started (guardian, money screens, PWA, push, i18n, admin, evaluation)
+## Phase 4 — curfew guardian and privacy: COMPLETE
+
+Walked through at phone size on the local stack (organiser in the browser, 2 scripted friends, 4:30 am late pass so the
+clock was real): start the outing → "Leave in 1 h 4 min", 0% late risk → buddy check flagged "Shrutika is 1108 m away"
+live → a friend's SOS appeared live with map and 112 → running-late message to the warden pre-filled with 03:15 →
+"I'm back" warned "7.3 km from the hostel" → when all 3 were back the outing ended and every position was deleted →
+download my data → delete my account (the outing passed to a friend).
+
+| Feature | State | Evidence |
+| --- | --- | --- |
+| F15 countdown + risk meter: from my live position, or the plan's last stop; risk = chance the trip home takes longer than the time left | done; risk uses the (typical, 1-in-10 worst) range with a normal curve **until real trips are logged**, then the plan's "share of past trips" | `test_phase4.py`, browser |
+| F16 alerts at −30, −15, 0 and +5 min around leave time, plus SOS; each once, only to people not back | done: database decides (`due_alerts`), API sends encrypted Web Push, `pg_cron` + `pg_net` call it every minute | `rls_test.sql`; `live_alerts.py` runs the whole chain to a fake phone that decrypts the message; **not tested on a real phone** (the test browser blocks notifications) |
+| F17 running late: WhatsApp to the first emergency contact with the new arrival time | done | browser (`wa.me/919822012345`, "reach the hostel by 03:15") |
+| F18 buddy check: opt-in, members only, only while the outing is active, deleted at "I'm back" / outing end | done; sharing only runs **while the app is open** (browsers stop it on a locked phone; alerts cover that) | `rls_test.sql`, browser |
+| F19 SOS: dials 112, shows the room a banner with the location, pushes to members, lets you send the location to your contacts; closed by "I'm safe" or check-in | done | `rls_test.sql`, `live_alerts.py`, browser |
+| F20 check-in board, with a distance check against the hostel gate; outing ends when all are back | done | `rls_test.sql`, browser |
+| F35 privacy: location off by default, download my data, delete my account (outings handed over, personal rows deleted) | done; **an account with shared expenses can't be deleted yet** (Phase 5 decides how expenses are kept) | `rls_test.sql`, `live_alerts.py`, browser |
+
+Found and fixed during the checks: one unreachable phone stopped every other alert in the run; push devices and
+reviews blocked account deletion; the planner's sliders broke for curfews after midnight; an SOS stayed on screen after
+its sender was back; sign-out after account deletion hit the server with a dead session; the DB test runner could start
+before PostGIS finished setting up.
+
+## Phases 5–7: not started (money screens, PWA + offline, i18n, admin, learning, evaluation)
 
 Not real yet: no fare/travel-time/metro/OCR data collected — no model output may go in the report.
 

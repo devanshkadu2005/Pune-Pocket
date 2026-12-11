@@ -173,3 +173,20 @@ def plan_outing(origin, places, winner_id, people, budget, date, start_min, curf
         "rain": rain,
         "warnings": warnings,
     }
+
+
+def guardian(here, hostel, now_min, curfew_min, place_name=None, people=4, rain=False):
+    """F15 from where the group is now: typical and 1-in-10 worst trip home, the latest safe leave time,
+    and the chance of missing curfew if they leave now. `place_name` (the plan's stop) unlocks the team's
+    measured times when the group is at a known place rather than sharing a live position."""
+    models, _ = fare_models()
+    lg = leg(here, hostel, people, models, rain, now_min >= NIGHT_FROM, 1.0, metro())
+    typical, p90, measured = home_times({"name": place_name or ""}, now_min, travel_ranges(), lg["minutes"])
+    if measured and rain:
+        typical, p90 = typical * transport.RAIN_SLOWDOWN, p90 * transport.RAIN_SLOWDOWN
+    left = curfew_min - now_min
+    risk, level = transport.range_risk(typical, p90, left)
+    return {"typical_min": round(typical), "p90_min": round(p90), "minutes_left": round(left),
+            "leave_by": round(curfew_min - BUFFER - p90 - (transport.RAIN_LEAVE_EARLIER_MIN if rain else 0)),
+            "risk": round(risk, 3), "level": level, "measured": measured,
+            "mode": lg["mode"], "mix": lg.get("mix"), "km": lg["km"]}

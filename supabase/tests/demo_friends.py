@@ -2,6 +2,10 @@
 
   python supabase/tests/demo_friends.py join <room_id>   # 2 friends join and enter budgets (520, 600)
   python supabase/tests/demo_friends.py vote <room_id>   # they rank the shortlist (reverse order, then as listed)
+During an active outing (friend 1 = Shubham, 2 = Shrutika):
+  python supabase/tests/demo_friends.py share <room_id> <1|2> <lat> <lng>   # turn on buddy sharing at a position
+  python supabase/tests/demo_friends.py sos <room_id> <1|2>                 # raise an SOS (at FC Road)
+  python supabase/tests/demo_friends.py back <room_id> <1|2>                # "I'm back"
 
 Friend tokens are kept in supabase/.temp/demo_friends.json (gitignored) between the two steps.
 """
@@ -32,3 +36,21 @@ elif action == "vote":
         s, j = call("POST", "/rest/v1/votes?on_conflict=room_id,user_id", tok, {"room_id": rid, "ranking": ranking})
         assert s == 201, (s, j)
     print("2 friends voted")
+elif action in ("share", "sos", "back"):
+    tok = json.loads(STATE.read_text())[int(sys.argv[3]) - 1]
+    uid = call("GET", "/auth/v1/user", tok)[1]["id"]
+    me = f"room_id=eq.{rid}&user_id=eq.{uid}"
+    if action == "share":
+        lat, lng = sys.argv[4], sys.argv[5]
+        assert call("PATCH", f"/rest/v1/room_members?{me}", tok, {"shares_location": True})[0] == 200
+        pos = f"SRID=4326;POINT({lng} {lat})"
+        s, j = call("POST", "/rest/v1/locations", tok, {"room_id": rid, "pos": pos})
+        if s == 409:  # already sharing: move the existing position
+            s, j = call("PATCH", f"/rest/v1/locations?{me}", tok, {"pos": pos, "at": "now"})
+        assert s in (200, 201), (s, j)
+    elif action == "sos":
+        s, j = call("POST", "/rest/v1/sos_alerts", tok, {"room_id": rid, "pos": "SRID=4326;POINT(73.841 18.5236)"})
+        assert s == 201, (s, j)
+    else:
+        assert call("PATCH", f"/rest/v1/room_members?{me}", tok, {"checked_in_at": "now"})[0] == 200
+    print(f"friend {sys.argv[3]}: {action} done")

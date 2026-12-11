@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { apiPlaces, curfewAfter, describeLeg, fmtMin, marginBand, toMin } from './plan'
+import { apiPlaces, curfewAfter, describeLeg, evening, fmtMin, marginBand, toMin } from './plan'
 
 describe('planner helpers', () => {
   it('converts clock times both ways, including past midnight', () => {
@@ -8,6 +8,7 @@ describe('planner helpers', () => {
     expect(fmtMin(1470)).toBe('00:30')
     expect(curfewAfter(toMin('18:00'), toMin('00:30'))).toBe(1470)
     expect(curfewAfter(toMin('18:00'), toMin('21:30'))).toBe(1290)
+    expect([evening(toMin('00:30')), evening(toMin('21:30'))]).toEqual([1470, 1290])
   })
 
   it('sends only routable places, with their hours trimmed to HH:MM', () => {

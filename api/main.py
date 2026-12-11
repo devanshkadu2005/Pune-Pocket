@@ -1,16 +1,30 @@
 """Thin HTTP layer over pocket/*. Pure logic lives in the package; nothing here holds state."""
 import os
+import threading
+import time
 
-from fastapi import FastAPI, HTTPException
+import httpx
+
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-from pocket import group, money, outing, planner, transport
+from pocket import group, money, outing, planner, push, transport
 
 app = FastAPI(title="Pune Pocket logic service")
 app.add_middleware(CORSMiddleware, allow_methods=["*"], allow_headers=["*"],
                    allow_origins=os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173").split(","))
 ORS_KEY = os.environ.get("ORS_API_KEY") or None
+SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
+SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
+VAPID_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
+VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:team@pune-pocket.invalid")
+
+
+def _service():
+    if not (SUPABASE_URL and SERVICE_KEY):
+        raise HTTPException(503, "Server is missing SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY")
+    return {"apikey": SERVICE_KEY, "Authorization": f"Bearer {SERVICE_KEY}"}
 
 
 @app.get("/health")
@@ -159,3 +173,57 @@ def plan_outing(b: OutingIn):
                                   b.date, b.start_min, b.curfew_min, b.food, b.moods, b.walk_limit_m, b.rain)
     except ValueError as e:
         raise HTTPException(422, str(e))
+
+
+class GuardianIn(BaseModel):
+    here: tuple[float, float]
+    hostel: tuple[float, float]
+    now_min: float = Field(ge=0, le=48 * 60)
+    curfew_min: float = Field(ge=0, le=48 * 60)
+    place_name: str | None = None
+    people: int = Field(4, ge=1, le=20)
+    rain: bool = False
+
+
+@app.post("/guardian")
+def guardian(b: GuardianIn):
+    return outing.guardian(b.here, b.hostel, b.now_min, b.curfew_min, b.place_name, b.people, b.rain)
+
+
+_alerts_lock, _alerts_last = threading.Lock(), [0.0]
+ALERTS_MIN_GAP_S = 5
+
+
+@app.post("/alerts/run")
+def run_alerts():
+    """Send every due alert. Safe to call any time (each alert goes out once), so the cron job and an
+    SOS button can both poke it; a short gap stops it being hammered."""
+    headers = _service()
+    if not VAPID_KEY:
+        raise HTTPException(503, "Server is missing VAPID_PRIVATE_KEY")
+    if time.monotonic() - _alerts_last[0] < ALERTS_MIN_GAP_S or not _alerts_lock.acquire(blocking=False):
+        return {"skipped": True}
+    try:
+        _alerts_last[0] = time.monotonic()
+        r = httpx.post(f"{SUPABASE_URL}/rest/v1/rpc/due_alerts", headers=headers, json={}, timeout=15)
+        r.raise_for_status()
+        sent, gone, failed = push.send_due(r.json(), VAPID_KEY, VAPID_SUBJECT)
+        for endpoint in gone:
+            httpx.delete(f"{SUPABASE_URL}/rest/v1/push_subscriptions", headers=headers, params={"endpoint": f"eq.{endpoint}"})
+        return {"sent": sent, "removed": len(gone), "failed": failed}
+    finally:
+        _alerts_lock.release()
+
+
+@app.post("/account/delete")
+def delete_account(authorization: str = Header()):
+    """F35: delete the caller's account and data. Supabase only allows this with the service key, so it lives here."""
+    headers = _service()
+    me = httpx.get(f"{SUPABASE_URL}/auth/v1/user", headers={"apikey": SERVICE_KEY, "Authorization": authorization}, timeout=10)
+    if me.status_code != 200:
+        raise HTTPException(401, "Sign in again to delete your account")
+    r = httpx.delete(f"{SUPABASE_URL}/auth/v1/admin/users/{me.json()['id']}", headers=headers, timeout=15)
+    if r.status_code >= 400:
+        # ponytail: shared expenses still point at the account (Phase 5 decides how they are kept or anonymised)
+        raise HTTPException(409, "Could not delete the account. Settle or remove your shared expenses first.")
+    return {"deleted": True}

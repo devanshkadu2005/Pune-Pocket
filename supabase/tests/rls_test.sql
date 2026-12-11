@@ -7,6 +7,7 @@ create role authenticated nologin;
 \i /s/migrations/0002_profile_on_signup.sql
 \i /s/migrations/0003_phase2_rooms_voting.sql
 \i /s/migrations/0004_phase3_planner.sql
+\i /s/migrations/0005_phase4_guardian.sql
 \i /s/seed.sql
 do $$ begin assert (select count(*) from places) = 25, 'seed must load 25 places'; end $$;
 delete from places;
@@ -142,5 +143,72 @@ set request.jwt.sub = '00000000-0000-0000-0000-00000000000c';
 do $$ begin
   begin update profiles set is_admin = true where id = auth.uid(); raise exception 'self-promotion must fail';
   exception when insufficient_privilege or check_violation then null; end;
+end $$;
+-- ---------- Phase 4: guardian ----------
+reset role;
+insert into rooms(id, organiser, status) values ('55555555-5555-5555-5555-555555555555','00000000-0000-0000-0000-00000000000a','active');
+insert into room_members(room_id,user_id) select '55555555-5555-5555-5555-555555555555', id from profiles where right(id::text,1) in ('a','b','c');
+insert into plans(room_id, stops, leave_by) values ('55555555-5555-5555-5555-555555555555', '[]', now() + interval '10 minutes');
+insert into push_subscriptions(user_id, endpoint, keys) values
+  ('00000000-0000-0000-0000-00000000000a','https://push.example/a','{}'), ('00000000-0000-0000-0000-00000000000b','https://push.example/b','{}');
+update room_members set checked_in_at = now() where room_id = '55555555-5555-5555-5555-555555555555' and user_id = '00000000-0000-0000-0000-00000000000c';
+do $$ begin
+  -- leave-by is 10 min away: the 30- and 15-minute alerts are due, for a and b (c is already back)
+  assert (select count(*) from due_alerts()) = 4, 'a and b each get two alerts';
+  assert (select count(*) from due_alerts()) = 0, 'each alert goes out once';
+  assert not exists (select 1 from alerts_sent where user_id = '00000000-0000-0000-0000-00000000000c'), 'no alerts once back';
+end $$;
+
+set role authenticated;
+-- buddy check: b opts in and shares a position; a (room-mate) sees it, outsider d doesn't
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000b';
+update room_members set shares_location = true where room_id = '55555555-5555-5555-5555-555555555555' and user_id = auth.uid();
+insert into locations(room_id, pos) values ('55555555-5555-5555-5555-555555555555', 'SRID=4326;POINT(73.84 18.52)');
+insert into sos_alerts(room_id, pos) values ('55555555-5555-5555-5555-555555555555', 'SRID=4326;POINT(73.84 18.52)');
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
+do $$ begin
+  assert (select round(lat::numeric, 2) from locations) = 18.52, 'room-mate sees the shared position';
+  assert (select count(*) from sos_alerts) = 1, 'room-mate sees the SOS';
+end $$;
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000d';
+do $$ begin
+  assert (select count(*) from locations) = 0 and (select count(*) from sos_alerts) = 0, 'outsider sees no position or SOS';
+  begin insert into sos_alerts(room_id) values ('55555555-5555-5555-5555-555555555555');
+    raise exception 'outsider SOS must fail'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from due_alerts() where title like 'SOS from%') = 1, 'SOS pushed to a (c has no device)';
+end $$;
+set role authenticated;
+
+-- "I'm back" deletes the position and stops sharing; when everyone is back the outing ends
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000b';
+update room_members set checked_in_at = now() where room_id = '55555555-5555-5555-5555-555555555555' and user_id = auth.uid();
+do $$ begin
+  assert (select count(*) from locations) = 0, 'position deleted at check-in';
+  assert not exists (select 1 from sos_alerts where resolved_at is null), 'checking in closes my SOS';
+  assert not (select shares_location from room_members where room_id = '55555555-5555-5555-5555-555555555555' and user_id = auth.uid());
+end $$;
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000a';
+update room_members set checked_in_at = now() where room_id = '55555555-5555-5555-5555-555555555555' and user_id = auth.uid();
+do $$ begin assert (select status from rooms where id = '55555555-5555-5555-5555-555555555555') = 'done', 'all back ends the outing'; end $$;
+do $$ begin assert jsonb_array_length(export_my_data()->'outings') = 3, 'export has my 3 outings'; end $$;
+set request.jwt.sub = '00000000-0000-0000-0000-00000000000b';
+do $$ begin assert jsonb_array_length(export_my_data()->'preferences') = 1 and export_my_data()->'profile'->>'id' = '00000000-0000-0000-0000-00000000000b',
+  'export holds only my own rows'; end $$;
+
+-- deleting an account hands outings to another member, or deletes outings nobody else is in
+reset role;
+insert into rooms(id, organiser) values ('66666666-6666-6666-6666-666666666666','00000000-0000-0000-0000-00000000000d'),
+                                       ('77777777-7777-7777-7777-777777777777','00000000-0000-0000-0000-00000000000d');
+insert into push_subscriptions(user_id, endpoint, keys) values ('00000000-0000-0000-0000-00000000000d','https://push.example/d','{}');
+insert into room_members(room_id,user_id) values ('66666666-6666-6666-6666-666666666666','00000000-0000-0000-0000-00000000000d'),
+  ('66666666-6666-6666-6666-666666666666','00000000-0000-0000-0000-00000000000b'), ('77777777-7777-7777-7777-777777777777','00000000-0000-0000-0000-00000000000d');
+delete from auth.users where id = '00000000-0000-0000-0000-00000000000d';
+do $$ begin
+  assert (select organiser from rooms where id = '66666666-6666-6666-6666-666666666666') = '00000000-0000-0000-0000-00000000000b', 'handed over';
+  assert not exists (select 1 from rooms where id = '77777777-7777-7777-7777-777777777777'), 'empty outing deleted';
+  assert not exists (select 1 from profiles where id = '00000000-0000-0000-0000-00000000000d');
 end $$;
 select 'ALL RLS CHECKS PASSED' as result;

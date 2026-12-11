@@ -1,5 +1,6 @@
 """F9 fare model + transport engine, travel-time ranges, F15 late risk, F7 curfew zone, F11 rain."""
 import heapq
+from statistics import NormalDist
 
 import numpy as np
 
@@ -31,10 +32,22 @@ def plan_times(minutes: list[float]) -> tuple[float, float]:
     return float(np.median(minutes)), float(np.percentile(minutes, 90))
 
 
+def risk_level(r: float) -> str:
+    return "green" if r < 0.10 else "amber" if r < 0.30 else "red"
+
+
 def late_risk(trip_minutes: list[float], minutes_left: float) -> tuple[float, str]:
     """Share of past trips longer than time left; green <10%, amber <30%, else red."""
     r = sum(t > minutes_left for t in trip_minutes) / len(trip_minutes)
-    return r, "green" if r < 0.10 else "amber" if r < 0.30 else "red"
+    return r, risk_level(r)
+
+
+def range_risk(typical: float, p90: float, minutes_left: float) -> tuple[float, str]:
+    """Late risk when only a (typical, 1-in-10 worst) range is known, not individual trips.
+    ponytail: assumes trip times are roughly normal around the typical time; use late_risk once trips are logged."""
+    sigma = max((p90 - typical) / NormalDist().inv_cdf(0.9), 0.5)
+    r = 1 - NormalDist(typical, sigma).cdf(minutes_left)
+    return r, risk_level(r)
 
 
 def one_way_limit(minutes_to_curfew: float, buffer: float, stay: float) -> float:

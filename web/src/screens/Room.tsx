@@ -11,6 +11,7 @@ import { move, roomLink, showDate } from '@/lib/route'
 import { supabase, type Place, type Room, type Tables } from '@/lib/supabase'
 import { CurfewMapView, useCurfewMap } from './CurfewMap'
 import { selectClass } from './Home'
+import { Guardian } from './Guardian'
 import { PlanEvening } from './Plan'
 
 const MOODS = ['food', 'shopping', 'chill', 'sightseeing'] as const
@@ -138,7 +139,7 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
         </CardContent>
       </Card>
 
-      {room.status !== 'decided' && <MyPrefs roomId={id} onSaved={changed} />}
+      {(room.status === 'planning' || room.status === 'voting') && <MyPrefs roomId={id} onSaved={changed} />}
 
       {room.status === 'planning' && isOrganiser && !room.hostel_id && (
         <Card>
@@ -169,8 +170,12 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
       )}
       {room.status === 'decided' && room.winner_place && (origin
         ? <PlanEvening room={room} origin={origin} places={places} members={members.length} isOrganiser={isOrganiser}
-            savedTick={planTick} onSaved={changed} />
+            savedTick={planTick} onSaved={changed} onStart={() => updateRoom({ status: 'active' })} />
         : <p className="text-sm text-muted-foreground">The organiser's hostel isn't set, so the evening can't be planned yet.</p>)}
+      {(room.status === 'active' || room.status === 'done') && (
+        <Guardian room={room} userId={userId} names={Object.fromEntries(members.map((m) => [m.user_id, m.name]))} places={places}
+          hostel={origin} isOrganiser={isOrganiser} onEnd={() => confirm('End the outing? Shared locations are deleted.') && updateRoom({ status: 'done' })} />
+      )}
     </>
   )
 }

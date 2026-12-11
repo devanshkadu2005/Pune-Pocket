@@ -14,8 +14,9 @@ Build plan: `../Pune Pocket — Full Build Plan.md`. Status: `docs/PROGRESS.md`.
 ## Run it
 
 ```sh
-# logic service
-cd api && pip install -r requirements.txt && python -m pytest && python -m uvicorn main:app --reload   # planner API on :8000
+# logic service (put SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY and VAPID_* in api/.env first: see api/.env.example)
+cd api && pip install -r requirements.txt && python -m pytest
+cd api && set -a && . ./.env && set +a && python -m uvicorn main:app --reload   # API on :8000
 
 # web app
 cd web && npm install && npm run dev          # copy .env.example to .env.local first
@@ -26,10 +27,15 @@ python supabase/tests/live_rls.py             # RLS checks through real Supabase
 sh supabase/tests/run.sh                      # same checks on a throwaway PostGIS (used in CI)
 python supabase/tests/demo_friends.py join <room_id>   # 2 test friends join + enter budgets
 python supabase/tests/demo_friends.py vote <room_id>   # they vote once voting is open
+python supabase/tests/demo_friends.py share|sos|back <room_id> <1|2> ...   # friends during an active outing
+python supabase/tests/live_alerts.py          # schedule -> API -> encrypted push -> fake phone (API on 0.0.0.0)
 npx supabase stop                             # free the memory when done
 ```
 
 Every push runs all three test suites on GitHub Actions (`.github/workflows/ci.yml`).
+
+Leave-time alerts need one step per environment: `psql "$DB_URL" -v api_url=https://<api> -f supabase/deploy/alerts_cron.sql`
+(the database then calls the API every minute; free hosts that sleep wake up on the call).
 
 ## Honesty rules
 - Seed places and hostel are **unverified placeholders** until the data team checks them.

@@ -3,7 +3,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Label } from '@/components/ui/label'
-import { api, apiPlaces, curfewAfter, describeLeg, fmtMin, marginBand, toMin, type OutingPlan } from '@/lib/plan'
+import { api, apiPlaces, curfewAfter, describeLeg, evening, fmtMin, marginBand, toMin, type OutingPlan } from '@/lib/plan'
 import { supabase, type Room } from '@/lib/supabase'
 import type { MapPlace } from './CurfewMap'
 import { selectClass } from './Home'
@@ -16,10 +16,11 @@ const DEBOUNCE_MS = 300
 const atIST = (date: string, min: number) => new Date(new Date(`${date}T00:00:00+05:30`).getTime() + min * 60000).toISOString()
 
 // F8 itinerary + F9/F10 transport + F11 weather + F12 what-if, around the group's voted winner.
-export function PlanEvening({ room, origin, places, members, isOrganiser, savedTick, onSaved }: {
-  room: Room; origin: [number, number]; places: MapPlace[]; members: number; isOrganiser: boolean; savedTick: number; onSaved: () => void
+export function PlanEvening({ room, origin, places, members, isOrganiser, savedTick, onSaved, onStart }: {
+  room: Room; origin: [number, number]; places: MapPlace[]; members: number; isOrganiser: boolean; savedTick: number
+  onSaved: () => void; onStart: () => void
 }) {
-  const curfew0 = toMin(room.curfew)
+  const curfew0 = evening(toMin(room.curfew)) // a 00:30 late pass is 24:30 on the outing's timeline
   const [start, setStart] = useState(17 * 60)
   const [curfew, setCurfew] = useState(curfew0)
   const [weather, setWeather] = useState<'forecast' | 'dry' | 'rain'>('forecast')
@@ -97,6 +98,9 @@ export function PlanEvening({ room, origin, places, members, isOrganiser, savedT
             Saved plan: leave by <b>{fmtMin(saved.summary.leave_by!)}</b>, home {fmtMin(saved.summary.home_at!)},
             about ₹{saved.summary.cost_per_person} each ({saved.summary.stops.map((s) => s.name).join(' → ')}).
           </p>
+        )}
+        {saved && isOrganiser && (
+          <Button onClick={onStart}>Start the outing: everyone gets the countdown and alerts</Button>
         )}
 
         <fieldset className="grid gap-3 rounded border p-3">

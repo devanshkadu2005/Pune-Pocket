@@ -34,3 +34,27 @@ export function metres(a: [number, number], b: [number, number]) {
 
 export const straggler = (pos: Record<string, [number, number]>, centre: [number, number], limitM = 300) =>
   Object.entries(pos).filter(([, p]) => metres(p, centre) > limitM).map(([n]) => n)
+
+/** The member everyone else is closest to (in total): a stand-in for "where the group is" that one
+ *  straggler can't drag away, unlike an average. */
+export function groupCentre(pos: Record<string, [number, number]>): [number, number] | null {
+  const pts = Object.values(pos)
+  if (!pts.length) return null
+  return pts.reduce((best, p) =>
+    pts.reduce((s, q) => s + metres(p, q), 0) < pts.reduce((s, q) => s + metres(best, q), 0) ? p : best)
+}
+
+/** "21:05": now + minutes, rounded up to the next 5 minutes, for the running-late message. */
+export function arrivalAfter(now: Date, minutes: number) {
+  const t = new Date(now.getTime() + minutes * 60_000)
+  const m = Math.ceil((t.getHours() * 60 + t.getMinutes() + (t.getSeconds() ? 1 : 0)) / 5) * 5 % 1440
+  return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+}
+
+/** Phone number as wa.me wants it: digits only, Indian numbers get the 91 country code. */
+export function waNumber(phone: string) {
+  const d = phone.replace(/\D/g, '').replace(/^0+/, '')
+  return d.length === 10 ? `91${d}` : d
+}
+
+export const HOSTEL_CHECK_M = 500 // "I'm back" further than this from the gate asks before checking in
