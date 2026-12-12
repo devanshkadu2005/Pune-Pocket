@@ -1,7 +1,7 @@
 # Pune Pocket v2
 
 Group outing planner for hostel students: plan together, get back before curfew, split the bill.
-Build plan: `../Pune Pocket — Full Build Plan.md`. Status: `docs/PROGRESS.md`.
+Build plan: `../Pune Pocket — Full Build Plan.md`. Status: `docs/PROGRESS.md`. Keys, accounts and data still needed (and where each goes): `docs/WHAT-WE-NEED.md`.
 
 | Folder | What | Owner |
 | --- | --- | --- |

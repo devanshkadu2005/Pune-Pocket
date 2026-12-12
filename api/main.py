@@ -23,11 +23,19 @@ async def bad_request(_: Request, e: RequestValidationError):
     return JSONResponse({"detail": [{"loc": x.get("loc"), "msg": x.get("msg")} for x in e.errors()]}, status_code=422)
 app.add_middleware(CORSMiddleware, allow_methods=["*"], allow_headers=["*"],
                    allow_origins=os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173").split(","))
-ORS_KEY = os.environ.get("ORS_API_KEY") or None
-SUPABASE_URL = os.environ.get("SUPABASE_URL", "").rstrip("/")
-SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", "")
-VAPID_KEY = os.environ.get("VAPID_PRIVATE_KEY", "")
-VAPID_SUBJECT = os.environ.get("VAPID_SUBJECT", "mailto:team@pune-pocket.invalid")
+
+
+def _env(name: str, default: str = "") -> str:
+    """A setting, with the .env.example placeholders (PASTE_..._HERE) treated as not set."""
+    v = os.environ.get(name, default)
+    return default if "PASTE_" in v else v
+
+
+ORS_KEY = _env("ORS_API_KEY") or None
+SUPABASE_URL = _env("SUPABASE_URL").rstrip("/")
+SERVICE_KEY = _env("SUPABASE_SERVICE_ROLE_KEY")
+VAPID_KEY = _env("VAPID_PRIVATE_KEY")
+VAPID_SUBJECT = _env("VAPID_SUBJECT", "mailto:team@pune-pocket.invalid")
 
 
 def _service():

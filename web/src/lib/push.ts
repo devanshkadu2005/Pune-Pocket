@@ -1,7 +1,8 @@
 // F16: let this phone receive the server's alerts (30 min, 15 min, leave now, late, SOS).
 import { supabase } from './supabase'
 
-const PUBLIC_KEY = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined
+const raw = import.meta.env.VITE_VAPID_PUBLIC_KEY as string | undefined
+const PUBLIC_KEY = raw?.includes('PASTE_') ? undefined : raw // the .env.example placeholder means not set
 
 export const vapidKeyBytes = (b64url: string) =>
   Uint8Array.from(atob(b64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (b64url.length % 4)) % 4)), (c) => c.charCodeAt(0))
