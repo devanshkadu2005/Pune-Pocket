@@ -230,6 +230,7 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
   const [sets, setSets] = useState<Settlement[]>([])
   const [exps, setExps] = useState<Expense[]>([])
   const [err, setErr] = useState('')
+  const [loaded, setLoaded] = useState(false)
   const load = useCallback(async () => {
     const [b, s, e] = await Promise.all([
       supabase.rpc('group_balances', { gid: groupId }, { get: true }),
@@ -239,6 +240,7 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
     setBal((b.data ?? []).map((x) => ({ ...x, net: Number(x.net) })))
     setSets(s.data ?? [])
     setExps(e.data ?? [])
+    setLoaded(true)
   }, [groupId])
   useEffect(() => {
     // eslint-disable-next-line react/set-state-in-effect -- load() awaits the network before any setState
@@ -262,6 +264,9 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
     await load()
     setBusy(false)
   }
+
+  // members always get a row for themselves, so no rows at all means this isn't one of my groups (or a bad link)
+  if (loaded && !bal.length) return <p className="text-sm text-muted-foreground">This group isn't one of yours. Open Money to see your groups.</p>
 
   return (
     <div className="grid gap-4">
