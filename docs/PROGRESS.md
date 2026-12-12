@@ -178,4 +178,37 @@ always shown for the user to confirm). Tried on a made-up screenshot and bill on
 
 Not real yet: no fare/travel-time/metro/OCR data collected — no model output may go in the report.
 
+## Hardening — break tests and redesign
+
+`python supabase/tests/break_test.py 1|2` attacks the running stack (local Supabase + API) and prints every finding.
+Round 1: permissions matrix, API fuzzing, money invariants, races, injection, forged tokens, replay.
+Round 2: mass assignment, side channels (counts, embeds, error differences), oversized data, back-dated times,
+out-of-order voting and outing steps, Unicode tricks, API pressure; then round 1 again at 5x load.
+
+Found and fixed:
+- **Round 1:**
+  - NaN in a request crashed the error handler.
+  - A 20,000-person settle-up hung the server.
+  - A user could delete their own profile row, move a membership to another outing, or store a huge name.
+  - A replayed expense was stored twice.
+  - Two crowd reports at once got past the one-per-hour limit.
+  - CSV export ran spreadsheet formulas.
+  - A corrupt offline queue crashed the app.
+  - Account deletion failed for anyone who had shared a bill.
+- **Round 2:**
+  - Members could back-date leave and arrival times, which would put fake trips in the retraining data. Times are now stamped by the server and set once.
+  - An organiser who left still owned the outing. It now passes to whoever joined first.
+  - Outing dates of year 1900 or 9999 were accepted.
+  - Shortlists of 100,000 places and bills with 20,000 items were stored.
+  - Names that were blank, invisible-only, or contained a right-to-left override were accepted.
+  - Settle-up looped forever (eating memory) when balances didn't add up to zero. This affected both the API and the browser.
+- **Local dev server:** under a 1,500-request burst, Windows' Proactor event loop closed the listening socket for good. That bug is Windows-only, and the deploy target is Linux. Run the API with `--reload` or `--workers 2` locally; both use the selector loop.
+
+Redesign (Hallmark, theme "Dose"):
+- Warm paper, one green, Schibsted Grotesk, Instrument Sans and DM Mono, with fonts bundled for offline.
+- A phone tab bar.
+- Outings as bands tinted by stage.
+- On the night, the outing opens on a leave-by slip; settle-up shows pay slips.
+- Design lint went from 36 failures to 0, with all 16 links and 103 handlers kept.
+
 Run: `cd api && python -m pytest` · `cd web && npx vitest run && npx tsc -b` · `sh supabase/tests/run.sh` (Docker running).

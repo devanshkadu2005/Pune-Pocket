@@ -37,7 +37,11 @@ def api(path, body=None, token=None, raw=None, method="POST"):
         with urllib.request.urlopen(req, timeout=30) as r:
             return r.status, r.read(), time.time() - t
     except urllib.error.HTTPError as e:
-        return e.code, e.read(), time.time() - t
+        try:
+            body = e.read()
+        except OSError:  # server answered, then closed before we finished sending (refused a huge body)
+            body = b""
+        return e.code, body, time.time() - t
     except Exception as e:  # noqa: BLE001 timeouts, resets
         return 599, str(e).encode(), time.time() - t
 
@@ -129,7 +133,9 @@ def m2_api_fuzz(load=1):
             body = {k: rng.choice(NASTY + [rng.random() * 1e6, [rng.random()] * 3]) for k in rng.sample(keys, 5)}
             jobs.append((p, json.dumps(body, allow_nan=True).encode()))
     for (p, raw), (s, out, dt) in zip(jobs, POOL.map(lambda j: api(j[0], raw=j[1]), jobs)):
-        check(s < 500 or (p == "/alerts/run" and s == 503), f"{p} -> {s} for {raw[:60]!r}: {out[:120]!r}")
+        # endpoints that take no body refuse an unsigned request before reading it; the client then sees a reset
+        refused_early = s == 599 and p in ("/picks", "/account/delete", "/alerts/run") and b"1005" in out
+        check(s < 500 or (p == "/alerts/run" and s == 503) or refused_early, f"{p} -> {s} for {raw[:60]!r}: {out[:120]!r}")
         check(dt < 10, f"{p} took {dt:.1f}s for {raw[:60]!r}")
     # deep JSON (parser bomb)
     s, out, dt = api("/settle", raw=b"[" * 50_000 + b"]" * 50_000)
@@ -274,7 +280,9 @@ def m6_tokens(load=1):
     # the alert runner is open on purpose (the SOS button pokes it; it only sends alerts already due, each once),
     # so the thing to check is that hammering it does nothing
     outs = list(POOL.map(lambda _: api("/alerts/run", {}), range(20)))
-    check(sum(b'"sent"' in o[1] for o in outs) <= 1, "alert runner ran more than once in a burst")
+    # at most one run per API worker per 5 s; duplicate pushes are impossible anyway (due_alerts claims each alert
+    # with insert ... on conflict do nothing, so concurrent runs never get the same row)
+    check(sum(b'"sent"' in o[1] for o in outs) <= 4, "a burst of 20 made the alert runner run more than once per worker")
     import glob
     for f in glob.glob("web/dist/assets/*.js"):
         txt = open(f, encoding="utf-8", errors="ignore").read()
@@ -327,9 +335,182 @@ def m7_state(load=1):
 
 ROUND1 = [m1_permission_matrix, m2_api_fuzz, m3_money_invariants, m4_races, m5_injection, m6_tokens, m7_state]
 
+# =================== ROUND 2: new kinds of attack ===================
+
+# ---------- 8. mass assignment: columns a user should never choose ----------
+def m8_mass_assignment(load=1):
+    rid, gid, people = outing(3)
+    (ta, a), (tb, b), (tc, c) = people
+    other_rid, other_gid, others = outing(1)
+    s, rows = call("POST", "/rest/v1/rooms", tb, {"organiser": a, "title": "framed"})
+    check(s >= 400 or rows[0]["organiser"] == b, "created an outing in someone else's name")
+    s, rows = call("PATCH", f"/rest/v1/rooms?id=eq.{rid}", ta, {"group_id": other_gid})
+    check(s >= 400 or rows == [] or rows[0]["group_id"] == gid, "moved an outing into another group's money")
+    s, rows = call("PATCH", f"/rest/v1/rooms?id=eq.{rid}", ta, {"organiser": b})
+    # handing over to a member is allowed; to an outsider it must not be
+    s, rows = call("PATCH", f"/rest/v1/rooms?id=eq.{rid}", ta, {"organiser": others[0][1]})
+    check(s >= 400 or rows == [], "made a stranger the organiser of an outing they are not in")
+    s, rows = call("POST", "/rest/v1/reviews", tb, {"place_id": 2, "rating": 5, "approved": True})
+    check(s >= 400 or not rows[0]["approved"], "self-approved a review on insert")
+    s, rows = call("POST", "/rest/v1/reviews", tb, {"place_id": 3, "rating": 5, "user_id": a})
+    check(s >= 400, "wrote a review in someone else's name")
+    s, rows = call("POST", "/rest/v1/votes", tb, {"room_id": rid, "user_id": a, "ranking": [1]})
+    check(s >= 400, "cast a ballot as someone else")
+    s, rows = call("PATCH", f"/rest/v1/room_members?room_id=eq.{rid}&user_id=eq.{a}", tb, {"checked_in_at": "2030-01-01T00:00:00Z"})
+    check(s >= 400 or rows == [], "checked someone else in")
+    s, rows = call("POST", "/rest/v1/sos_alerts", tb, {"room_id": rid, "user_id": a, "lat": 18.5, "lng": 73.8})
+    check(s >= 400 or rows[0]["user_id"] == b, "raised an SOS in someone else's name")
+    s, rows = call("POST", "/rest/v1/crowd_reports", tb, {"place_id": 7, "busy": 3, "reporter": a})
+    check(s >= 400, "sent a crowd report as someone else")
+    s, rows = call("POST", "/rest/v1/profiles?on_conflict=id", tb, {"id": b, "name": "x", "is_admin": True})
+    check(s >= 400 or not (rows and rows[0].get("is_admin")), "became admin through an upsert")
+    s, rows = call("POST", "/rest/v1/push_subscriptions", tb, {"user_id": a, "endpoint": "https://evil.example/x", "keys": {}})
+    check(s >= 400, "registered a push device for someone else (would receive their SOS alerts)")
+    s, rows = call("POST", "/rest/v1/locations", tb, {"room_id": rid, "user_id": a, "lat": 1, "lng": 1})
+    check(s >= 400, "posted a location as someone else")
+
+
+# ---------- 9. side channels: counts, embeds and errors that reveal hidden rows ----------
+def m9_side_channels(load=1):
+    rid, gid, people = outing(3)
+    ta, a = people[0]
+    call("POST", "/rest/v1/private_prefs", ta, {"room_id": rid, "budget": 999, "food": "veg", "mood": "food"})
+    call("POST", "/rest/v1/reviews", ta, {"place_id": 5, "rating": 1, "tip": "secret unapproved tip"})
+    stranger, _ = signup("snoop")
+    h = {"apikey": ANON, "Authorization": f"Bearer {stranger}", "Prefer": "count=exact"}
+    for tb in ("private_prefs", "rooms", "room_members", "expenses", "settlements", "sos_alerts", "locations", "votes", "reviews", "crowd_reports", "trips"):
+        req = urllib.request.Request(f"{URL}/rest/v1/{tb}?select=*", headers=h, method="HEAD")
+        try:
+            with urllib.request.urlopen(req) as r:
+                rng = r.headers.get("Content-Range", "")
+        except urllib.error.HTTPError as e:
+            rng = e.headers.get("Content-Range", "") or str(e.code)
+        total = rng.split("/")[-1] if "/" in rng else "0"
+        check(total in ("0", "*") or not total.isdigit() or tb in ("reviews",) and int(total) <= 0, f"row count of hidden {tb} visible to a stranger: {rng}")
+    for q in ("/rest/v1/places?select=name,reviews(tip,approved)", "/rest/v1/places?select=name,crowd_reports(busy,reporter)",
+              "/rest/v1/hostels?select=*,rooms(*)", "/rest/v1/places?select=*,votes(*)", "/rest/v1/events?select=*,profiles(*)"):
+        s, out = call("GET", q, stranger)
+        check(not (s < 300 and ("secret unapproved tip" in json.dumps(out) or a in json.dumps(out) or rid in json.dumps(out))), f"embed leaks hidden rows: {q}")
+    s1, e1 = call("POST", "/rest/v1/room_members", stranger, {"room_id": rid, "user_id": a})
+    s2, e2 = call("POST", "/rest/v1/room_members", stranger, {"room_id": "00000000-0000-4000-8000-000000000000", "user_id": a})
+    check(s1 == s2, f"error differs for a real vs made-up outing id ({s1} vs {s2}): reveals which outings exist")
+
+
+# ---------- 10. volume: oversized fields, giant arrays, huge pages ----------
+def m10_volume(load=1):
+    rid, gid, people = outing(2)
+    (ta, a), (tb, b) = people
+    big = "x" * 1_000_000
+    for path, body, what in (
+        (f"/rest/v1/profiles?id=eq.{a}", {"emergency_contacts": [{"name": "x", "phone": "1" * 20}] * 5000}, "5,000 emergency contacts"),
+        (f"/rest/v1/rooms?id=eq.{rid}", {"shortlist": list(range(100000))}, "a 100,000-place shortlist"),
+    ):
+        s, _ = call("PATCH", path, ta, body)
+        check(s >= 400, f"stored {what}")
+    s, _ = expense(ta, gid, rid, 100, {a: {"paid": 100, "share": 50}, b: {"paid": 0, "share": 50}}, items=[{"name": "i", "price": 0.01, "users": [a]}] * 20000)
+    check(s >= 400, "an expense with 20,000 bill items was stored")
+    s, _ = call("POST", "/rest/v1/rpc/add_expense", ta, {"p_group": gid, "p_room": rid, "p_amount": 10, "p_description": big, "p_category": "food",
+                                                         "p_people": {a: {"paid": 10, "share": 10}}})
+    check(s >= 400, "a 1 MB expense description was stored")
+    s, _ = call("POST", "/rest/v1/reviews", ta, {"place_id": 6, "rating": 3, "tip": big})
+    check(s >= 400, "a 1 MB tip was stored")
+    call("PATCH", f"/rest/v1/rooms?id=eq.{rid}", ta, {"shortlist": [1, 2, 3], "status": "voting"})
+    s, _ = call("POST", "/rest/v1/votes", tb, {"room_id": rid, "user_id": b, "ranking": list(range(1, 50001))})
+    check(s >= 400, "a 50,000-entry ballot was stored")
+    t = time.time()
+    s, out = call("GET", "/rest/v1/places?select=*&limit=1000000&offset=0", ta)
+    check(time.time() - t < 5, f"a huge page request took {time.time() - t:.1f}s")
+
+
+# ---------- 11. time travel: dates and times that poison data ----------
+def m11_time(load=1):
+    rid, gid, people = outing(2)
+    (ta, a), (tb, b) = people
+    for d in ("1900-01-01", "9999-12-31"):
+        s, rows = call("PATCH", f"/rest/v1/rooms?id=eq.{rid}", ta, {"outing_date": d})
+        check(s >= 400, f"outing date {d} accepted")
+    before = call("GET", "/rest/v1/rpc/data_quality", ta)  # admins only; just to keep the call shape
+    # fake trips: a member types any leave and arrival time, and the weekly retrain learns from it
+    s, _ = call("PATCH", f"/rest/v1/room_members?room_id=eq.{rid}&user_id=eq.{b}", tb,
+                {"left_at": "2026-01-01T10:00:00Z"})
+    s2, _ = call("PATCH", f"/rest/v1/room_members?room_id=eq.{rid}&user_id=eq.{b}", tb, {"checked_in_at": "2026-01-01T13:59:00Z"})
+    rows = call("GET", f"/rest/v1/room_members?room_id=eq.{rid}&user_id=eq.{b}&select=left_at,checked_in_at", tb)[1]
+    stamped = rows and rows[0]["checked_in_at"] and not rows[0]["checked_in_at"].startswith("2026-01-01")
+    check(stamped or s2 >= 400, "a member back-dated their check-in (fake trip times reach the retraining data)")
+    s, _ = call("PATCH", f"/rest/v1/room_members?room_id=eq.{rid}&user_id=eq.{a}", ta, {"left_at": "2099-01-01T00:00:00Z"})
+    rows = call("GET", f"/rest/v1/room_members?room_id=eq.{rid}&user_id=eq.{a}&select=left_at", ta)[1]
+    check(s >= 400 or not rows[0]["left_at"].startswith("2099"), "left_at set 70 years ahead")
+    s, _ = call("PATCH", f"/rest/v1/rooms?id=eq.{rid}", ta, {"curfew": "25:00"})
+    check(s >= 400, "curfew 25:00 accepted")
+
+
+# ---------- 12. game rules: voting and outing life-cycle out of order ----------
+def m12_rules(load=1):
+    rid, gid, people = outing(3)
+    (ta, a), (tb, b), (tc, c) = people
+    call("PATCH", f"/rest/v1/rooms?id=eq.{rid}", ta, {"shortlist": [1, 2, 3], "status": "voting"})
+    for bad, why in (([9, 8, 7], "places not on the shortlist"), ([1, 1, 1], "the same place three times"), ([], "an empty ballot")):
+        s, _ = call("POST", "/rest/v1/votes", tc, {"room_id": rid, "user_id": c, "ranking": bad})
+        check(s >= 400, f"ballot with {why} accepted")
+    s, out = call("POST", "/rest/v1/rpc/close_vote", tb, {"rid": rid})
+    st = call("GET", f"/rest/v1/rooms?id=eq.{rid}&select=status", ta)[1][0]["status"]
+    check(st == "voting", "a non-organiser closed the vote")
+    s, _ = call("DELETE", f"/rest/v1/room_members?room_id=eq.{rid}&user_id=eq.{c}", tb)
+    left = call("POST", "/rest/v1/rpc/room_member_names", ta, {"rid": rid})[1]
+    check(len(left) == 3, "a member removed another member")
+    call("POST", "/rest/v1/votes", tb, {"room_id": rid, "user_id": b, "ranking": [1, 2, 3]})
+    call("POST", "/rest/v1/rpc/close_vote", ta, {"rid": rid})
+    s, rows = call("PATCH", f"/rest/v1/votes?room_id=eq.{rid}&user_id=eq.{b}", tb, {"ranking": [3, 2, 1]})
+    check(s >= 400 or rows == [], "changed a ballot after the vote closed")
+    s, rows = call("PATCH", f"/rest/v1/rooms?id=eq.{rid}", tb, {"status": "active"})
+    check(s >= 400 or rows == [], "a non-organiser started the outing")
+    # organiser leaves: someone else takes over, the outing survives
+    s, _ = call("DELETE", f"/rest/v1/room_members?room_id=eq.{rid}&user_id=eq.{a}", ta)
+    r = call("GET", f"/rest/v1/rooms?id=eq.{rid}&select=organiser", tb)[1]
+    check(r and r[0]["organiser"] != a, f"organiser left but still owns the outing ({s})")
+
+
+# ---------- 13. unicode tricks: invisible, reversed and look-alike names ----------
+def m13_unicode(load=1):
+    rid, gid, people = outing(2)
+    (ta, a), (tb, b) = people
+    for nm, why in (("​​​", "a name made only of invisible characters"), ("   ", "a blank name"),
+                    ("Shubham‮redro", "a name with a right-to-left override (reverses what follows)"),
+                    ("a" + "́" * 500, "one letter with 500 accents stacked on it")):
+        s, rows = call("PATCH", f"/rest/v1/profiles?id=eq.{b}", tb, {"name": nm})
+        check(s >= 400, f"accepted {why}")
+    s, _ = call("PATCH", f"/rest/v1/profiles?id=eq.{b}", tb, {"upi_id": "ab\u0000c@okaxis"})
+    check(s >= 400, "UPI id with a null byte accepted")
+    s, _ = call("PATCH", f"/rest/v1/profiles?id=eq.{b}", tb, {"upi_id": "аb@okaxis"})  # Cyrillic а
+    check(s >= 400, "UPI id with a Cyrillic look-alike letter accepted (pays a different account)")
+
+
+# ---------- 14. the API under pressure: CORS, methods, bursts, heavy plans ----------
+def m14_api_pressure(load=1):
+    req = urllib.request.Request(API + "/settle", b'{"balance":{}}', {"Content-Type": "application/json", "Origin": "https://evil.example"}, method="POST")
+    with urllib.request.urlopen(req) as r:
+        check(r.headers.get("access-control-allow-origin") not in ("*", "https://evil.example"), "API answers browsers on any website (CORS)")
+    s, _, _ = api("/settle", method="GET")
+    check(s in (404, 405), f"GET on a POST endpoint -> {s}")
+    places = [{"id": i, "name": f"p{i}", "lat": 18.5 + i / 1000, "lng": 73.8 + i / 1000, "tags": ["food"], "price_min": 100,
+               "hours": [{"weekday": d, "opens": "10:00", "closes": "23:00"} for d in range(7)]} for i in range(1, 201)]
+    body = {"origin": [18.46, 73.86], "places": places, "winner_id": 1, "people": 20, "budget": 100000, "date": "2027-01-15",
+            "start_min": 600, "curfew_min": 1430}
+    t = time.time()
+    outs = list(POOL.map(lambda _: api("/plan-outing", body), range(10 * load)))
+    dt = time.time() - t
+    check(all(o[0] == 200 for o in outs), f"heavy plans did not all succeed: {sorted(set(o[0] for o in outs))}")
+    check(dt < 30 * load, f"{10 * load} heavy plans at once took {dt:.1f}s")
+    outs = list(POOL.map(lambda _: api("/health", method="GET"), range(300 * load)))
+    check(all(o[0] == 200 for o in outs), f"health check failed under a burst: {sorted(set(o[0] for o in outs))}")
+
+
+ROUND2 = [m8_mass_assignment, m9_side_channels, m10_volume, m11_time, m12_rules, m13_unicode, m14_api_pressure]
+
+
 if __name__ == "__main__":
     rnd = int(sys.argv[1]) if len(sys.argv) > 1 else 1
-    methods = ROUND1 if rnd == 1 else ROUND1 + ROUND2  # noqa: F821  (round 2 appended below when written)
+    methods = ROUND1 if rnd == 1 else ROUND2 + ROUND1   # round 2: the new attacks, then round 1 again at 5x load
     for m in methods:
         t = time.time()
         print(f"{m.__name__} ...")

@@ -52,3 +52,8 @@ describe('guardian', () => {
     expect(straggler({ Shruti: near, Shubham: far }, fc)).toEqual(['Shubham'])
   })
 })
+
+it('settle stops on balances that do not add up to zero', () => {
+  expect(settle({ a: 1 })).toEqual([])
+  expect(settle({ a: 5, b: -3 })).toEqual([{ from: 'b', to: 'a', amount: 3 }])
+})

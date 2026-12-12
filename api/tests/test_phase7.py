@@ -37,3 +37,9 @@ def test_api_rejects_nan_and_huge_groups_without_crashing():
     r = c.post("/vehicle-mix", content=b'{"people": NaN, "budget": Infinity}', headers={"Content-Type": "application/json"})
     assert r.status_code == 422 and "NaN" not in r.text
     assert c.post("/settle", json={"balance": {f"u{i}": 0 for i in range(101)}}).status_code == 422
+
+
+def test_settle_unbalanced_input_terminates():
+    from pocket import money
+    assert money.settle({"a": 1}) == []
+    assert money.settle({"a": 5, "b": -3}) == [("b", "a", 3.0)]

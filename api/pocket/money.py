@@ -61,6 +61,8 @@ def settle(balance: dict[str, float]) -> list[tuple[str, str, float]]:
         d = min(bal, key=bal.get)
         c = max(bal, key=bal.get)
         amt = min(-bal[d], bal[c])
+        if amt <= 0:  # balances that don't add up to zero: settle what can be, never loop forever
+            break
         out.append((d, c, amt / 100))
         bal[d] += amt
         bal[c] -= amt

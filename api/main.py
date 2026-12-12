@@ -2,6 +2,7 @@
 import os
 import threading
 import time
+from typing import Annotated
 
 import httpx
 
@@ -77,7 +78,7 @@ def curfew_zone(b: ZoneIn):
 
 
 class SettleIn(In):
-    balance: dict[str, float] = Field(max_length=100)   # a group, not a city: 20,000 people hung the server
+    balance: dict[str, Annotated[float, Field(ge=-1e7, le=1e7)]] = Field(max_length=100)   # a group, not a city: 20,000 people hung the server
 
 
 @app.post("/settle")

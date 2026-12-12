@@ -41,6 +41,7 @@ export function settle(balance: Record<string, number>): { from: string; to: str
     const [d] = e.reduce((a, b) => (b[1] < a[1] ? b : a))
     const [c] = e.reduce((a, b) => (b[1] > a[1] ? b : a))
     const amt = Math.min(-bal.get(d)!, bal.get(c)!)
+    if (amt <= 0) break // balances that don't add up to zero: settle what can be, never loop forever
     out.push({ from: d, to: c, amount: amt / 100 })
     for (const [p, delta] of [[d, amt], [c, -amt]] as const) {
       const v = bal.get(p)! + delta
