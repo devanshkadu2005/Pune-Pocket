@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { alertTimes, countdown, leaveBy, lateMessage, metres, straggler, whatsappLink } from './guardian'
 import { parseBill, parseUpi, settle, upiLink } from './money'
+import { waitSeconds } from './utils'
+
+describe('auth', () => {
+  it('reads the wait from a rate-limit message', () => {
+    expect(waitSeconds('For security purposes, you can only request this after 53 seconds.')).toBe(53)
+    expect(waitSeconds('Email address is invalid')).toBe(0)
+  })
+})
 
 describe('money', () => {
   it('parses bill lines', () => {

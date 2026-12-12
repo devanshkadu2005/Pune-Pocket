@@ -6,7 +6,7 @@ import { DATA_CACHE, supabase } from '@/lib/supabase'
 import { useRoute } from '@/lib/route'
 import { LANGS, setLang, useT, type Lang } from '@/lib/i18n'
 import { flush, pending } from '@/lib/outbox'
-import Login from '@/screens/Login'
+import Login, { SetPassword } from '@/screens/Login'
 import Home from '@/screens/Home'
 const RoomScreen = lazy(() => import('@/screens/Room')) // map + planner load only when an outing is opened
 const Discover = lazy(() => import('@/screens/Discover'))
@@ -21,10 +21,11 @@ export default function App() {
   const [admin, setAdmin] = useState(false)
   const [online, setOnline] = useState(() => navigator.onLine)
   const [synced, setSynced] = useState('')
+  const [recovery, setRecovery] = useState(false)   // opened a "reset password" link
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    const { data } = supabase.auth.onAuthStateChange((e, s) => { setSession(s); if (e === 'PASSWORD_RECOVERY') setRecovery(true) })
     return () => data.subscription.unsubscribe()
   }, [])
 
@@ -48,6 +49,7 @@ export default function App() {
 
   if (session === undefined) return <p className="p-6 text-muted-foreground">Loading…</p>
   if (!session) return <Login />
+  if (recovery || session.user.user_metadata?.needs_password) return <SetPassword onDone={() => setRecovery(false)} />
 
   const here = (n: string) => (route.name === n || (n === 'home' && !['discover', 'money', 'settings', 'admin', 'room'].includes(route.name)) ? 'page' : undefined)
   return (
