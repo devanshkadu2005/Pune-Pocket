@@ -32,6 +32,10 @@ def rain_expected(date: str, start_min: float, end_min: float, fetch=_get_json) 
     return False
 
 
+# api.openrouteservice.org was retired on 2026-11-24 (410 Gone); HeiGIT moved it here.
+ORS_ISOCHRONES = "https://api.heigit.org/openrouteservice/v2/isochrones/driving-car"
+
+
 def _post_ors(url, body, key, timeout=15):
     r = httpx.post(url, json=body, headers={"Authorization": key}, timeout=timeout)
     r.raise_for_status()
@@ -40,7 +44,7 @@ def _post_ors(url, body, key, timeout=15):
 
 @lru_cache(maxsize=256)
 def _isochrone_cached(lat, lng, minutes, key):
-    return _post_ors("https://api.openrouteservice.org/v2/isochrones/driving-car",
+    return _post_ors(ORS_ISOCHRONES,
                      {"locations": [[lng, lat]], "range": [minutes * 60], "range_type": "time"}, key)
 
 
@@ -52,7 +56,7 @@ def isochrone(lat: float, lng: float, minutes: float, key: str | None, post=None
     lat, lng, m = round(lat, 3), round(lng, 3), max(5, int(minutes // 5 * 5))
     try:
         if post:
-            return post("https://api.openrouteservice.org/v2/isochrones/driving-car",
+            return post(ORS_ISOCHRONES,
                         {"locations": [[lng, lat]], "range": [m * 60], "range_type": "time"}, key)
         return _isochrone_cached(lat, lng, m, key)
     except Exception as e:   # the map falls back to an estimated circle; say why (never the key)
