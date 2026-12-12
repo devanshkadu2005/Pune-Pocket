@@ -21,6 +21,8 @@ const MAX_SHORTLIST = 6
 type PlaceLite = Pick<Place, 'id' | 'name' | 'tags' | 'price_min' | 'price_max' | 'verified' | 'lat' | 'lng'>
 type Hostel = { id: number; name: string; curfew: string; lat: number | null; lng: number | null }
 
+const STAGE: Record<string, string> = { planning: 'Planning', voting: 'Voting', decided: 'Decided', active: 'Tonight', done: 'Done' }
+
 export default function RoomScreen({ id, userId }: { id: string; userId: string }) {
   const [room, setRoom] = useState<Room | null | undefined>(undefined) // undefined = loading, null = not a member / not found
   const [members, setMembers] = useState<{ user_id: string; name: string }[]>([])
@@ -91,8 +93,8 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
   if (room === null)
     return (
       <Card>
-        <CardHeader><CardTitle>You're invited to an outing</CardTitle>
-          <CardDescription>Join to see who's coming and plan together.</CardDescription></CardHeader>
+        <CardHeader><CardTitle>You’re invited to an outing</CardTitle>
+          <CardDescription>Join to see who’s coming and plan together.</CardDescription></CardHeader>
         <CardContent className="grid gap-2">
           <Button onClick={join}>Join outing</Button>
           {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
@@ -105,20 +107,35 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
 
   return (
     <>
-      <header className="grid gap-1">
-        <div className="flex items-center gap-2">
-          <h1 className="mr-auto text-xl font-bold">{room.title}</h1>
-          <Badge variant="secondary">{room.status}</Badge>
+      <header className={`plastic tint-${room.status === 'decided' ? 'voting' : room.status} grid gap-2 p-4`}>
+        <div className="flex items-start gap-2">
+          <h1 className="mr-auto min-w-0 text-2xl [overflow-wrap:anywhere]">{room.title}</h1>
+          <span className="shrink-0 rounded-full bg-card/80 px-2.5 py-0.5 text-xs font-medium">{STAGE[room.status] ?? room.status}</span>
         </div>
-        <p className="text-sm text-muted-foreground">
-          {room.outing_date} · curfew {room.curfew.slice(0, 5)}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <span className="mono">{new Date(room.outing_date + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+          <span>Curfew <span className="mono">{room.curfew.slice(0, 5)}</span></span>
           {isOrganiser && room.status === 'planning' && (
-            <> · late pass? <input aria-label="Curfew" type="time" className="rounded border px-1" defaultValue={room.curfew.slice(0, 5)}
-              onBlur={(e) => e.target.value && e.target.value !== room.curfew.slice(0, 5) && updateRoom({ curfew: e.target.value })} /></>
+            <label className="flex items-center gap-1.5">Late pass?
+              <input aria-label="Curfew" type="time" className="mono h-8 rounded-[var(--radius-input)] border bg-card px-1.5" defaultValue={room.curfew.slice(0, 5)}
+                onBlur={(e) => e.target.value && e.target.value !== room.curfew.slice(0, 5) && updateRoom({ curfew: e.target.value })} /></label>
           )}
-        </p>
+        </div>
       </header>
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+      {(room.status === 'active' || room.status === 'done') && (
+        <Guardian room={room} userId={userId} names={Object.fromEntries(members.map((m) => [m.user_id, m.name]))} places={places}
+          hostel={origin} isOrganiser={isOrganiser} onEnd={() => confirm('End the outing? Shared locations are deleted.') && updateRoom({ status: 'done' })} />
+      )}
+      {(room.status === 'active' || room.status === 'done') && room.group_id && (
+        <Card>
+          <CardHeader><CardTitle>Add an expense</CardTitle></CardHeader>
+          <CardContent className="grid gap-3">
+            <AddExpense groupId={room.group_id} roomId={id} members={members} userId={userId} />
+            <Button variant="outline" asChild><a href={`#/money/${room.group_id}`}>See balances and settle up</a></Button>
+          </CardContent>
+        </Card>
+      )}
 
       <Share id={id} title={room.title} />
 
@@ -136,8 +153,8 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
       <Card>
         <CardHeader><CardTitle>Group budget</CardTitle></CardHeader>
         <CardContent>
-          {range ? <p className="text-lg font-semibold">Plan for ₹{range[0]}–{range[1]} each</p>
-            : <p className="text-sm text-muted-foreground">Shown once at least 3 people have entered a budget, so nobody's budget can be worked out.</p>}
+          {range ? <p className="text-lg font-semibold">Plan for ₹{range[0]} to ₹{range[1]} each</p>
+            : <p className="text-sm text-muted-foreground">Shown once at least 3 people have entered a budget, so nobody’s budget can be worked out.</p>}
         </CardContent>
       </Card>
 
@@ -173,20 +190,7 @@ export default function RoomScreen({ id, userId }: { id: string; userId: string 
       {room.status === 'decided' && room.winner_place && (origin
         ? <PlanEvening room={room} origin={origin} places={places} members={members.length} isOrganiser={isOrganiser}
             savedTick={planTick} onSaved={changed} onStart={() => updateRoom({ status: 'active' })} />
-        : <p className="text-sm text-muted-foreground">The organiser's hostel isn't set, so the evening can't be planned yet.</p>)}
-      {(room.status === 'active' || room.status === 'done') && room.group_id && (
-        <Card>
-          <CardHeader><CardTitle>Add an expense</CardTitle></CardHeader>
-          <CardContent className="grid gap-3">
-            <AddExpense groupId={room.group_id} roomId={id} members={members} userId={userId} />
-            <a className="text-sm underline" href={`#/money/${room.group_id}`}>See balances and settle up</a>
-          </CardContent>
-        </Card>
-      )}
-      {(room.status === 'active' || room.status === 'done') && (
-        <Guardian room={room} userId={userId} names={Object.fromEntries(members.map((m) => [m.user_id, m.name]))} places={places}
-          hostel={origin} isOrganiser={isOrganiser} onEnd={() => confirm('End the outing? Shared locations are deleted.') && updateRoom({ status: 'done' })} />
-      )}
+        : <p className="text-sm text-muted-foreground">The organiser’s hostel isn’t set, so the evening can’t be planned yet.</p>)}
     </>
   )
 }
@@ -237,7 +241,7 @@ function MyPrefs({ roomId, onSaved }: { roomId: string; onSaved: () => void }) {
   return (
     <Card>
       <CardHeader><CardTitle>Your preferences</CardTitle>
-        <CardDescription>Only you can see these. Friends see just the group's budget range.</CardDescription></CardHeader>
+        <CardDescription>Only you can see these. Friends see just the group’s budget range.</CardDescription></CardHeader>
       <CardContent>
         <div className="mb-3 grid gap-1.5">
           <Label htmlFor="talk">Or just describe it</Label>

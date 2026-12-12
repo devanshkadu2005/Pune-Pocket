@@ -45,7 +45,7 @@ export default function Discover() {
           <CardHeader className="px-4"><CardTitle className="text-base">{t('Picked for you')}</CardTitle></CardHeader>
           <CardContent className="grid gap-1 px-4 text-sm">
             <span className="text-muted-foreground">{picks.basis === 'similar' ? 'Liked by students who rate places like you do.' : 'Matches the moods you usually pick. Rate places to get picks from students like you.'}</span>
-            <span className="font-medium">{picks.ids.map((id) => places.find((p) => p.id === id)?.name).filter(Boolean).join(' · ')}</span>
+            <span className="font-medium">{picks.ids.map((id) => places.find((p) => p.id === id)?.name).filter(Boolean).join(', ')}</span>
           </CardContent>
         </Card>
       )}
@@ -59,7 +59,7 @@ export default function Discover() {
         </Button>
       </div>
       {openNow && shown.length === 0 && (
-        <p className="text-sm text-muted-foreground">No place has verified opening hours yet, so "open now" can't show anything.</p>
+        <p className="text-sm text-muted-foreground">No place has verified opening hours yet, so “open now” can’t show anything.</p>
       )}
       <div className="grid gap-2">
         {shown.map((p) => (
@@ -70,12 +70,12 @@ export default function Discover() {
                 {p.open === true && <Badge>Open</Badge>}
                 {p.open === false && <Badge variant="outline">Closed</Badge>}
                 {ratings[p.id] && <Badge variant="outline" aria-label={`Rated ${ratings[p.id].rating} of 5 by ${ratings[p.id].reviews} students`}>★ {ratings[p.id].rating}</Badge>}
-                {!p.verified && <Badge variant="secondary">Unverified</Badge>}
+                {!p.verified && <Badge variant="outline" className="text-muted-foreground">Unverified</Badge>}
               </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-1 px-4 text-sm text-muted-foreground">
-              <span>{p.tags.join(' · ')}</span>
-              {p.price_min != null && <span>₹{p.price_min}–{p.price_max} per person</span>}
+              <span>{p.tags.join(', ')}</span>
+              {p.price_min != null && <span>₹{p.price_min} to ₹{p.price_max} per person</span>}
               {p.student_discount && <span>Student discount: {p.student_discount}</span>}
               {p.best_time && <span>Best time: {p.best_time}</span>}
               {p.tips && <span>Tip: {p.tips}</span>}
@@ -92,7 +92,7 @@ export default function Discover() {
           <Card key={e.id} className="gap-1 py-3">
             <CardContent className="grid gap-1 px-4 text-sm">
               <span className="font-medium">{e.title}</span>
-              <span className="text-muted-foreground">{showDate(e.starts_at)}{e.venue && ` · ${e.venue}`}</span>
+              <span className="text-muted-foreground"><span className="mono">{showDate(e.starts_at)}</span>{e.venue && <><br />{e.venue}</>}</span>
               {e.link && <a className="underline" href={e.link} target="_blank" rel="noreferrer">Details</a>}
             </CardContent>
           </Card>
@@ -135,12 +135,12 @@ function PlaceMore({ id }: { id: number }) {
               <div className="mt-1 flex h-16 items-end gap-0.5" role="img" aria-label={crowd.map((c) => `${c.hour}:00 level ${c.level} of 5`).join(', ')}>
                 {crowd.map((c) => (
                   <div key={c.hour} className="flex flex-1 flex-col items-center gap-0.5">
-                    <div className="w-full rounded-t bg-primary/70" style={{ height: `${(c.level / 5) * 48}px` }} title={`${c.hour}:00 · ${c.level}/5 · ${c.reports} reports`} />
+                    <div className="w-full rounded-t bg-primary/70" style={{ height: `${(c.level / 5) * 48}px` }} title={`${c.hour}:00, ${c.level} of 5, ${c.reports} reports`} />
                     <span className="text-[10px]">{c.hour}</span>
                   </div>
                 ))}
               </div>
-            ) : <p>No crowd reports for today's weekday yet. Tap “How busy is it here?” during an outing.</p>}
+            ) : <p>No crowd reports for today’s weekday yet. Tap “How busy is it here?” during an outing.</p>}
           </div>
           {tips.length > 0 && <ul className="grid gap-1">{tips.map((x, i) => <li key={i}>“{x.tip}” <span className="text-xs">· {x.name}, {'★'.repeat(x.rating)}</span></li>)}</ul>}
           <form onSubmit={rate} className="grid gap-2">

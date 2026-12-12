@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -7,11 +6,14 @@ import { Label } from '@/components/ui/label'
 import { supabase, type Room, type Tables } from '@/lib/supabase'
 
 export const selectClass =
-  'h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm shadow-xs focus-visible:ring-[3px] focus-visible:ring-ring/50 outline-none'
+  'h-11 w-full rounded-[var(--radius-input)] border border-input bg-card px-3 text-base outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--color-focus)]'
 
 const today = () => new Date().toLocaleDateString('en-CA') // YYYY-MM-DD in local time
 
 // F6 hostel profile + F1 create outing + my outings.
+const STATUS: Record<string, string> = { planning: 'Planning', voting: 'Voting', active: 'Tonight', done: 'Done' }
+const fmtDay = (d: string) => new Date(d + 'T12:00:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })
+
 export default function Home({ userId }: { userId: string }) {
   const [profile, setProfile] = useState<Tables<'profiles'> | null>(null)
   const [hostels, setHostels] = useState<Tables<'hostels'>[]>([])
@@ -51,8 +53,51 @@ export default function Home({ userId }: { userId: string }) {
 
   return (
     <>
+      <section className="grid gap-3" aria-labelledby="outings-h">
+        <div className="flex items-baseline justify-between">
+          <h1 id="outings-h" className="min-w-0 text-3xl [overflow-wrap:anywhere]">{profile?.name ? `Hi, ${profile.name}` : 'Your outings'}</h1>
+          {hostel && <span className="mono text-sm text-muted-foreground">curfew {hostel.curfew.slice(0, 5)}</span>}
+        </div>
+        {rooms.length === 0 && <p className="plastic tint-planning p-5 text-sm">No outings yet. Start one below, or open the link a friend sent you.</p>}
+        {rooms.map((r) => (
+          <a key={r.id} href={`#/room/${r.id}`}
+            className={`plastic tint-${r.status} grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 p-4 no-underline transition-transform duration-[var(--dur-micro)] hover:-translate-y-0.5`}>
+            <span className="font-heading text-lg leading-tight font-bold tracking-[-0.02em] [overflow-wrap:anywhere]">{r.title}</span>
+            <span className="rounded-full bg-card/80 px-2.5 py-0.5 text-xs font-medium">{STATUS[r.status] ?? r.status}</span>
+            <span className="mono text-sm text-muted-foreground">{fmtDay(r.outing_date)}</span>
+          </a>
+        ))}
+      </section>
+
       <Card>
-        <CardHeader><CardTitle>Hi{profile?.name ? `, ${profile.name}` : ''}</CardTitle></CardHeader>
+        <CardHeader><CardTitle>New outing</CardTitle></CardHeader>
+        <CardContent>
+          <form onSubmit={createRoom} className="grid gap-3">
+            <div className="grid gap-1.5">
+              <Label htmlFor="title">Name</Label>
+              <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="date">Date</Label>
+              <Input id="date" type="date" min={today()} value={date} onChange={(e) => setDate(e.target.value)} required />
+            </div>
+            {groups.length > 0 && (
+              <div className="grid gap-1.5">
+                <Label htmlFor="group">Friends</Label>
+                <select id="group" className={selectClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
+                  <option value="">New group, invite with the link</option>
+                  {groups.map((g) => <option key={g.id} value={g.id}>Same as “{g.name}” ({g.members} people, shared balances)</option>)}
+                </select>
+              </div>
+            )}
+            {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
+            <Button type="submit">Create and share</Button>
+          </form>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader><CardTitle>You</CardTitle></CardHeader>
         <CardContent className="grid gap-3">
           <div className="grid gap-1.5">
             <Label htmlFor="pname">Name shown to friends</Label>
@@ -71,43 +116,6 @@ export default function Home({ userId }: { userId: string }) {
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader><CardTitle>New outing</CardTitle></CardHeader>
-        <CardContent>
-          <form onSubmit={createRoom} className="grid gap-3">
-            <div className="grid gap-1.5">
-              <Label htmlFor="title">Name</Label>
-              <Input id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={60} />
-            </div>
-            <div className="grid gap-1.5">
-              <Label htmlFor="date">Date</Label>
-              <Input id="date" type="date" min={today()} value={date} onChange={(e) => setDate(e.target.value)} required />
-            </div>
-            {groups.length > 0 && (
-              <div className="grid gap-1.5">
-                <Label htmlFor="group">Friends</Label>
-                <select id="group" className={selectClass} value={groupId} onChange={(e) => setGroupId(e.target.value)}>
-                  <option value="">New group (invite people with the link)</option>
-                  {groups.map((g) => <option key={g.id} value={g.id}>Same as “{g.name}” · {g.members} people, shared balances</option>)}
-                </select>
-              </div>
-            )}
-            {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
-            <Button type="submit">Create and share</Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      <section className="grid gap-2">
-        <h2 className="font-semibold">Your outings</h2>
-        {rooms.length === 0 && <p className="text-sm text-muted-foreground">None yet. Create one or open a friend's link.</p>}
-        {rooms.map((r) => (
-          <a key={r.id} href={`#/room/${r.id}`} className="flex items-center justify-between rounded-lg border p-3 hover:bg-muted">
-            <span>{r.title} <span className="text-sm text-muted-foreground">· {r.outing_date}</span></span>
-            <Badge variant="secondary">{r.status}</Badge>
-          </a>
-        ))}
-      </section>
     </>
   )
 }

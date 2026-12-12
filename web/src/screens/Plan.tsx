@@ -9,7 +9,7 @@ import type { MapPlace } from './CurfewMap'
 import { selectClass } from './Home'
 
 type Prefs = { food: string; moods: string[]; walk_limit_m: number | null; budget: number; people: number; own: boolean }
-const BAND = { green: 'bg-green-100 text-green-900', amber: 'bg-amber-100 text-amber-900', red: 'bg-red-100 text-red-900' }
+const BAND = { green: 'bg-ok-soft text-ok-ink', amber: 'bg-warn-soft text-warn-ink', red: 'bg-danger-soft text-danger-ink' }
 const DEBOUNCE_MS = 300
 
 /** Minutes after midnight on the outing date (IST) → timestamp. */
@@ -79,7 +79,7 @@ export function PlanEvening({ room, origin, places, members, isOrganiser, savedT
 
   if (!prefs) return (
     <Card><CardHeader><CardTitle>Plan the evening</CardTitle>
-      <CardDescription>Save your preferences above first; the planner uses the group's budget, food and walking limits.</CardDescription></CardHeader></Card>
+      <CardDescription>Save your preferences above first; the planner uses the group’s budget, food and walking limits.</CardDescription></CardHeader></Card>
   )
 
   const margin = plan?.home_at != null ? curfewAfter(start, curfew) - plan.home_at : null
@@ -134,12 +134,12 @@ export function PlanEvening({ room, origin, places, members, isOrganiser, savedT
                   {plan.rain && ' Rain expected: no bike taxis, and the latest leave time is 10 min earlier.'}</p>
               </div>
             )}
-            {plan.problem && <p role="alert" className="rounded bg-red-100 p-3 text-sm text-red-900">{plan.problem}</p>}
+            {plan.problem && <p role="alert" className="rounded bg-danger-soft p-3 text-sm text-danger-ink">{plan.problem}</p>}
             <ol className="grid gap-1">
               {plan.legs.map((l, i) => (
                 <li key={i} className="grid gap-1">
                   <p className="pl-6 text-xs text-muted-foreground">
-                    ↓ {describeLeg(l)} · {Math.round(l.minutes)} min · {l.km} km{l.per_person > 0 && ` · ₹${Math.round(l.per_person)} each`}
+                    Then {describeLeg(l)}: <span className="mono">{Math.round(l.minutes)} min, {l.km} km{l.per_person > 0 && `, ₹${Math.round(l.per_person)} each`}</span>
                   </p>
                   {plan.stops[i] && (
                     <div className="flex items-center gap-2 rounded border p-2">

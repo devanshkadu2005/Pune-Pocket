@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { Button } from '@/components/ui/button'
+import { Compass, Home as HomeIcon, Settings as Cog, Wallet } from 'lucide-react'
 import { DATA_CACHE, supabase } from '@/lib/supabase'
 import { useRoute } from '@/lib/route'
 import { LANGS, setLang, useT, type Lang } from '@/lib/i18n'
@@ -48,23 +49,27 @@ export default function App() {
   if (session === undefined) return <p className="p-6 text-muted-foreground">Loading…</p>
   if (!session) return <Login />
 
+  const here = (n: string) => (route.name === n || (n === 'home' && !['discover', 'money', 'settings', 'admin', 'room'].includes(route.name)) ? 'page' : undefined)
   return (
-    <div className="mx-auto min-h-dvh max-w-md">
-      <nav className="flex items-center gap-1 border-b px-4 py-2">
-        <a href="#/" className="mr-auto font-bold">Pune Pocket</a>
-        <Button variant="ghost" size="sm" asChild><a href="#/discover">{t('Discover')}</a></Button>
-        <Button variant="ghost" size="sm" asChild><a href="#/money">{t('Money')}</a></Button>
-        <Button variant="ghost" size="sm" asChild><a href="#/settings">{t('Settings')}</a></Button>
+    <div className="mx-auto min-h-dvh max-w-md pb-24">
+      <header className="sticky top-0 z-30 flex items-center gap-2 border-b bg-background px-4 py-2.5">
+        <a href="#/" className="mr-auto font-heading text-xl font-bold tracking-[-0.03em] whitespace-nowrap text-ok-ink no-underline">Pune Pocket</a>
         {admin && <Button variant="ghost" size="sm" asChild><a href="#/admin">{t('Admin')}</a></Button>}
-        <select aria-label={t('Language')} className="h-8 rounded-md bg-transparent px-1 text-sm" value={t.lang}
+        <select aria-label={t('Language')} className="h-10 rounded-[var(--radius-input)] border bg-card px-2 text-sm" value={t.lang}
           onChange={(e) => { setLang(e.target.value as Lang); supabase.from('profiles').update({ language: e.target.value }).eq('id', session.user.id).then() }}>
           {LANGS.map(([l, n]) => <option key={l} value={l}>{n}</option>)}
         </select>
         <Button variant="ghost" size="sm" onClick={async () => { await caches?.delete(DATA_CACHE); supabase.auth.signOut() }}>{t('Sign out')}</Button>
+      </header>
+      <nav className="tabbar" aria-label="Main">
+        <a href="#/" aria-current={here('home')}><HomeIcon aria-hidden />{t('Outings')}</a>
+        <a href="#/discover" aria-current={here('discover')}><Compass aria-hidden />{t('Discover')}</a>
+        <a href="#/money" aria-current={here('money')}><Wallet aria-hidden />{t('Money')}</a>
+        <a href="#/settings" aria-current={here('settings')}><Cog aria-hidden />{t('Settings')}</a>
       </nav>
-      {!online && <p role="status" className="bg-amber-100 px-4 py-2 text-sm text-amber-900">{t("You're offline. Changes will sync when you're back online.")}</p>}
-      {synced && <p role="status" className="bg-emerald-50 px-4 py-2 text-sm text-emerald-900">{synced}</p>}
-      <main className="flex flex-col gap-4 p-4">
+      {!online && <p role="status" className="bg-warn-soft px-4 py-2 text-sm text-warn-ink">{t("You're offline. Changes will sync when you're back online.")}</p>}
+      {synced && <p role="status" className="bg-ok-soft px-4 py-2 text-sm text-ok-ink">{synced}</p>}
+      <main className="flex flex-col gap-5 px-4 pt-5">
         {route.name === 'room' ? <Suspense fallback={<p className="text-muted-foreground">Loading…</p>}><RoomScreen id={route.id} userId={session.user.id} /></Suspense>
           : route.name === 'discover' ? <Suspense fallback={null}><Discover /></Suspense>
           : route.name === 'settings' ? <Suspense fallback={null}><Settings userId={session.user.id} /></Suspense>

@@ -55,7 +55,7 @@ export default function Admin() {
             <div key={k} className="flex justify-between"><span>{l}</span>
               <Badge variant={WARN.has(k) && q[k] > 0 ? 'destructive' : 'outline'}>{q[k]}</Badge></div>
           ))}
-          <p className="mt-2 text-muted-foreground">{q.models.length ? q.models.map((m) => `${m.name}: ${m.n} trips, ${showDate(m.trained_at)}`).join(' · ')
+          <p className="mt-2 text-muted-foreground">{q.models.length ? q.models.map((m) => `${m.name}: ${m.n} trips, ${showDate(m.trained_at)}`).join('; ')
             : 'Models not retrained yet: the weekly job runs once trips are logged.'}</p>
         </CardContent>
       </Card>
@@ -66,7 +66,7 @@ export default function Admin() {
           {!reviews.length && <p className="text-sm text-muted-foreground">Nothing to moderate.</p>}
           {reviews.map((r) => (
             <div key={r.id} className="grid gap-1.5 rounded-md border p-3 text-sm">
-              <p><b>{r.places?.name}</b> · {'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</p>
+              <p><b>{r.places?.name}</b> <span aria-label={`${r.rating} of 5`}>{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span></p>
               {r.tip && <p className="text-muted-foreground">“{r.tip}”</p>}
               <div className="flex gap-2">
                 <Button size="sm" onClick={() => act(supabase.from('reviews').update({ approved: true }).eq('id', r.id), 'Approved.')}>Approve</Button>
@@ -104,7 +104,7 @@ function PlaceRow({ p, onSave }: { p: Tables<'places'> & { place_hours: Tables<'
     <details className="rounded-md border p-2 text-sm">
       <summary className="flex cursor-pointer items-center gap-2">
         <span className="mr-auto">{p.name}</span>
-        {p.verified ? <Badge variant="outline">Verified</Badge> : <Badge variant="secondary">Unverified</Badge>}
+        {p.verified ? <Badge>Verified</Badge> : <Badge variant="outline" className="text-muted-foreground">Unverified</Badge>}
         {!p.place_hours.length && <Badge variant="destructive">No hours</Badge>}
       </summary>
       <div className="mt-2 grid gap-2">

@@ -213,7 +213,7 @@ export function AddExpense({ groupId, roomId, members, userId, onAdded }: {
           </div>
         )}
       </fieldset>
-      {(problem || payProblem) && amt > 0 && <p className="text-sm text-amber-700 dark:text-amber-400">{problem || payProblem}</p>}
+      {(problem || payProblem) && amt > 0 && <p className="text-sm text-warn-ink dark:text-warn">{problem || payProblem}</p>}
       {err && <p role="alert" className="text-sm text-destructive">{err}</p>}
       <Button type="submit" disabled={busy || !!problem || !!payProblem}>{busy ? 'Saving…' : 'Add expense'}</Button>
     </form>
@@ -266,7 +266,7 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
   }
 
   // members always get a row for themselves, so no rows at all means this isn't one of my groups (or a bad link)
-  if (loaded && !bal.length) return <p className="text-sm text-muted-foreground">This group isn't one of yours. Open Money to see your groups.</p>
+  if (loaded && !bal.length) return <p className="text-sm text-muted-foreground">This group isn’t one of yours. Open Money to see your groups.</p>
 
   return (
     <div className="grid gap-4">
@@ -276,7 +276,7 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
           {bal.map((b) => (
             <div key={b.user_id ?? 'deleted'} className="flex justify-between text-sm">
               <span>{b.name}{b.user_id === userId && ' (you)'}</span>
-              <span className={`tabular-nums font-medium ${b.net > 0.004 ? 'text-emerald-700 dark:text-emerald-400' : b.net < -0.004 ? 'text-red-700 dark:text-red-400' : 'text-muted-foreground'}`}>
+              <span className={`mono font-medium ${b.net > 0.004 ? 'text-ok-ink' : b.net < -0.004 ? 'text-foreground' : 'text-muted-foreground'}`}>
                 {b.net > 0.004 ? `gets back ${inr(b.net)}` : b.net < -0.004 ? `owes ${inr(-b.net)}` : 'settled'}
               </span>
             </div>
@@ -289,15 +289,18 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
           {plan.map((t, i) => {
             const to = bal.find((b) => b.user_id === t.to)
             return (
-              <div key={i} className="grid gap-2 rounded-md border p-3">
-                <p className="text-sm"><b>{who(t.from)}</b> pays <b>{who(t.to)}</b> {inr(t.amount)}</p>
+              <div key={i} className="slip grid gap-2 font-sans">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="text-sm"><b>{who(t.from)}</b> pays <b>{who(t.to)}</b></p>
+                  <p className="mono text-2xl font-medium">{inr(t.amount)}</p>
+                </div>
                 {t.from === userId && (pendingFromMe(t.to)
                   ? <p className="text-sm text-muted-foreground">Waiting for {who(t.to)} to confirm.</p>
-                  : <div className="flex flex-wrap gap-2">
+                  : <div className="slip-stub mt-0 flex flex-wrap gap-2">
                       {to?.upi_id
                         ? <Button size="sm" asChild><a href={upiLink(to.upi_id, to.name, t.amount, 'Pune Pocket')}>Pay {inr(t.amount)} with UPI</a></Button>
                         : <span className="text-xs text-muted-foreground">{who(t.to)} hasn't added a UPI id.</span>}
-                      <Button size="sm" variant="outline" disabled={busy} onClick={() => act(supabase.from('settlements').insert({ group_id: groupId, from_user: userId, to_user: t.to, amount: t.amount }))}>I've paid</Button>
+                      <Button size="sm" variant="outline" disabled={busy} onClick={() => act(supabase.from('settlements').insert({ group_id: groupId, from_user: userId, to_user: t.to, amount: t.amount }))}>I’ve paid</Button>
                     </div>)}
                 {t.to === userId && !pendingToMe(t.from) && (
                   <Button size="sm" variant="outline" disabled={busy} onClick={() => act(supabase.from('settlements').insert({ group_id: groupId, from_user: t.from, to_user: userId, amount: t.amount, paid: true }))}>
@@ -324,10 +327,10 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
       <Card>
         <CardHeader><CardTitle>History</CardTitle></CardHeader>
         <CardContent className="grid gap-2">
-          {!exps.length && !sets.length && <p className="text-sm text-muted-foreground">No expenses yet. Add one from an outing.</p>}
+          {!exps.length && !sets.some((s) => s.paid) && <p className="text-sm text-muted-foreground">No expenses yet. Add one from an outing.</p>}
           {exps.map((e) => (
             <div key={e.id} className="flex items-center justify-between gap-2 text-sm">
-              <span className="min-w-0 truncate">{e.description || e.category} <span className="text-muted-foreground">· {who(e.payer)} paid · {showDate(e.created_at)}</span></span>
+              <span className="grid min-w-0"><span className="truncate">{e.description || e.category}</span><span className="text-xs text-muted-foreground">{who(e.payer)} paid, <span className="mono">{showDate(e.created_at)}</span></span></span>
               <span className="flex items-center gap-1 tabular-nums">{inr(Number(e.amount))}
                 {(e.created_by === userId || e.payer === userId) && (
                   <Button size="sm" variant="ghost" aria-label={`Delete ${e.description || 'expense'}`}
@@ -336,7 +339,7 @@ function GroupTab({ groupId, userId }: { groupId: string; userId: string }) {
             </div>
           ))}
           {sets.filter((s) => s.paid).map((s) => (
-            <p key={s.id} className="text-sm text-muted-foreground">{who(s.from_user)} paid {who(s.to_user)} {inr(Number(s.amount))} · {showDate(s.created_at)}</p>
+            <p key={s.id} className="text-sm text-muted-foreground">{who(s.from_user)} paid {who(s.to_user)} {inr(Number(s.amount))}, <span className="mono">{showDate(s.created_at)}</span></p>
           ))}
         </CardContent>
       </Card>
@@ -391,7 +394,7 @@ function Insights({ userId }: { userId: string }) {
           {budget ? (
             <>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted" role="meter" aria-valuemin={0} aria-valuemax={budget} aria-valuenow={thisMonth} aria-label="Spent of monthly budget">
-                <div className={`h-full ${thisMonth > budget ? 'bg-red-600' : thisMonth > budget * 0.8 ? 'bg-amber-500' : 'bg-emerald-600'}`} style={{ width: `${Math.min(100, (thisMonth / budget) * 100)}%` }} />
+                <div className={`h-full ${thisMonth > budget ? 'bg-danger' : thisMonth > budget * 0.8 ? 'bg-warn' : 'bg-ok'}`} style={{ width: `${Math.min(100, (thisMonth / budget) * 100)}%` }} />
               </div>
               <p className="mt-1 text-sm text-muted-foreground">{thisMonth > budget ? `${inr(r2(thisMonth - budget))} over` : `${inr(r2(budget - thisMonth))} left`} of your {inr(budget)} budget</p>
             </>
@@ -421,7 +424,7 @@ export default function MoneyScreen({ userId, groupId }: { userId: string; group
       {groups && groups.length > 1 && (
         <div className="grid gap-1"><Label htmlFor="grp">Friend group</Label>
           <select id="grp" className={selectClass} value={gid} onChange={(e) => { location.hash = `#/money/${e.target.value}` }}>
-            {groups.map((g) => <option key={g.id} value={g.id}>{g.name} · {g.members} people</option>)}
+            {groups.map((g) => <option key={g.id} value={g.id}>{g.name} ({g.members} people)</option>)}
           </select></div>
       )}
       {gid && <GroupTab key={gid} groupId={gid} userId={userId} />}

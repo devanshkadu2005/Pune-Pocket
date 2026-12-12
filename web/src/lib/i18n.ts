@@ -8,6 +8,7 @@ export const LANGS: [Lang, string][] = [['en', 'English'], ['hi', 'हिन्�
 const T: Record<string, [string, string]> = {
   // [Hindi, Marathi]
   'Discover': ['खोजें', 'शोधा'],
+  'Outings': ['आउटिंग', 'सहली'],
   'Money': ['पैसे', 'पैसे'],
   'Settings': ['सेटिंग्स', 'सेटिंग्ज'],
   'Sign out': ['साइन आउट', 'साइन आउट'],

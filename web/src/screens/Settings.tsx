@@ -88,7 +88,7 @@ export default function Settings({ userId }: { userId: string }) {
 
       <Card>
         <CardHeader><CardTitle>Your data</CardTitle>
-          <CardDescription>Location sharing is off unless you turn it on inside an outing, and positions are deleted when you're back.</CardDescription></CardHeader>
+          <CardDescription>Location sharing is off unless you turn it on inside an outing, and positions are deleted when you’re back.</CardDescription></CardHeader>
         <CardContent className="grid gap-3">
           <Button variant="outline" onClick={download}>Download my data</Button>
           <div className="grid gap-1.5">

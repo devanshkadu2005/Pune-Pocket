@@ -21,7 +21,7 @@ const TICK_MS = 30_000
 const RISK_EVERY_MS = 120_000
 const SHARE_EVERY_MS = 30_000
 const BUDDY_LIMIT_M = 300
-const LEVEL = { green: 'bg-green-100 text-green-900', amber: 'bg-amber-100 text-amber-900', red: 'bg-red-100 text-red-900' }
+const LEVEL = { green: 'bg-ok-soft text-ok-ink', amber: 'bg-warn-soft text-warn-ink', red: 'bg-danger-soft text-danger-ink' }
 const pt = (lat: number, lng: number) => `SRID=4326;POINT(${lng} ${lat})`
 const clock = (iso: string) => new Date(iso).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })
 const minsToday = (d: Date) => d.getHours() * 60 + d.getMinutes()
@@ -165,7 +165,7 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
   return (
     <>
       {sos.map((a) => (
-        <div key={a.id} role="alert" className="grid gap-2 rounded-lg border-2 border-red-600 bg-red-50 p-3 text-red-900">
+        <div key={a.id} role="alert" className="grid gap-2 rounded-lg border-2 border-danger bg-danger-soft p-3 text-danger-ink">
           <p className="font-semibold">SOS from {name(a.user_id)} at {clock(a.at)}</p>
           <div className="flex flex-wrap gap-2">
             {a.lat != null && a.lng != null && (
@@ -178,28 +178,32 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
                   Send location to {c.name}</a>
               </Button>
             ))}
-            {a.user_id === userId && <Button size="sm" onClick={() => resolveSos(a.id)}>I'm safe now</Button>}
+            {a.user_id === userId && <Button size="sm" onClick={() => resolveSos(a.id)}>I’m safe now</Button>}
           </div>
         </div>
       ))}
 
       {room.status === 'active' && !mine?.checked_in_at && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{leaveAt ? countdown(now, leaveAt) : 'Curfew ' + room.curfew.slice(0, 5)}</CardTitle>
-            <CardDescription>
-              {leaveAt && `Latest safe leave time ${fmtMin(minsToday(leaveAt))}`}{lastStop && !myPos && ` from ${lastStop.name}`}
-              {' · '}curfew {fmtMin(minsToday(curfewAt))}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-3">
+        <section className="plastic tint-active grid gap-4 p-4" aria-label="Tonight">
+          <div className="slip">
+            <div className="flex justify-between gap-3 text-xs text-muted-foreground">
+              <span>{leaveAt ? 'Leave by' : 'Curfew'}</span>{lastStop && !myPos && <span className="truncate">from {lastStop.name}</span>}
+            </div>
+            <p className="mt-1 text-5xl leading-none font-medium tracking-[-0.04em]">{fmtMin(minsToday(leaveAt ?? curfewAt))}</p>
+            {leaveAt && <p className="mt-2 font-sans text-base font-medium">{countdown(now, leaveAt)}</p>}
+            <div className="slip-stub flex items-center justify-between gap-3 text-sm">
+              <span>curfew {fmtMin(minsToday(curfewAt))}</span>
+              {mine?.left_at ? <span className="stamp">left {clock(mine.left_at)}</span> : <span className="stamp stamp-grey">not left</span>}
+            </div>
+          </div>
+          <div className="grid gap-3">
             {risk && (
-              <div className={`rounded p-3 ${LEVEL[risk.level]}`} aria-label={`Chance of being late: ${Math.round(risk.risk * 100)}%`}>
-                <div className="flex items-baseline justify-between">
-                  <p className="font-semibold">{risk.level === 'green' ? 'On track' : risk.level === 'amber' ? 'Getting tight' : 'Leave now'}</p>
+              <div className={`rounded-[var(--radius-input)] p-3 ${LEVEL[risk.level]}`} aria-label={`Chance of being late: ${Math.round(risk.risk * 100)}%`}>
+                <div className="grid gap-0.5">
+                  <p className="font-heading text-lg font-bold">{risk.level === 'green' ? 'On track' : risk.level === 'amber' ? 'Getting tight' : 'Leave now'}</p>
                   <p className="text-sm tabular-nums">{Math.round(risk.risk * 100)}% chance of being late if you leave now</p>
                 </div>
-                <div className="mt-2 h-2 rounded bg-white/60"><div className="h-2 rounded bg-current" style={{ width: `${Math.min(100, Math.max(3, risk.risk * 100))}%` }} /></div>
+                <div className="mt-2 h-2 rounded-full bg-card/70"><div className="h-2 rounded bg-current" style={{ width: `${Math.min(100, Math.max(3, risk.risk * 100))}%` }} /></div>
                 <p className="mt-1 text-xs">Trip home: usually {risk.typical_min} min, up to {risk.p90_min} min on a slow day
                   {!risk.measured && ' (estimate until real travel times are collected)'}.</p>
               </div>
@@ -209,7 +213,7 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
                 <a href={whatsappLink(lateMsg, me.contacts[0] && waNumber(me.contacts[0].phone))} target="_blank" rel="noreferrer">
                   {t('Running late')}{me.contacts[0] ? ` → ${me.contacts[0].name}` : ''}</a>
               </Button>
-              <Button variant="destructive" onClick={raiseSos}>{t('SOS')}</Button>
+              <Button variant="destructive" className="bg-danger text-primary-foreground hover:bg-danger-ink" onClick={raiseSos}>{t('SOS')}</Button>
             </div>
             {mine && (mine.left_at
               ? <p className="text-sm text-muted-foreground">Left at {clock(mine.left_at)}. Tap “I'm back” when you reach the hostel: the trip time helps everyone's next estimate.</p>
@@ -230,16 +234,16 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
                 {crowd && <p role="status" className="text-xs text-muted-foreground">{crowd}</p>}
               </div>
             )}
-            {!me.contacts.length && <p className="text-xs text-muted-foreground">Add your warden's or a parent's number in <a className="underline" href="#/settings">Settings</a> to message them in one tap.</p>}
+            {!me.contacts.length && <p className="text-xs text-muted-foreground">Add your warden’s or a parent’s number in <a className="underline" href="#/settings">Settings</a> to message them in one tap.</p>}
             <AlertsOptIn />
-          </CardContent>
-        </Card>
+          </div>
+        </section>
       )}
 
       {room.status === 'active' && (
         <Card>
           <CardHeader><CardTitle>{t('Buddy check')}</CardTitle>
-            <CardDescription>Off unless you turn it on. Only this outing's members see it, and it stops when you're back.</CardDescription></CardHeader>
+            <CardDescription>Off unless you turn it on. Only this outing’s members see it, and it stops when you’re back.</CardDescription></CardHeader>
           <CardContent className="grid gap-2">
             {!mine?.checked_in_at && (
               <label className="flex items-center gap-2 text-sm">
@@ -248,7 +252,7 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
               </label>
             )}
             {away.length > 0 && (
-              <p role="status" className="rounded bg-amber-100 p-2 text-sm text-amber-900">
+              <p role="status" className="rounded bg-warn-soft p-2 text-sm text-warn-ink">
                 The group is split: {away.map((id) => `${name(id)} is ${Math.round(metres(positions[id], centre!))} m away`).join(', ')}.
               </p>
             )}
@@ -256,7 +260,7 @@ export function Guardian({ room, userId, names, places, hostel, isOrganiser, onE
             <ul className="grid gap-1 text-sm">
               {spots.map((s) => (
                 <li key={s.user_id} className="flex justify-between">
-                  <span>{name(s.user_id)} · {clock(s.at)}</span>
+                  <span>{name(s.user_id)} <span className="mono text-muted-foreground">{clock(s.at)}</span></span>
                   {s.lat != null && s.lng != null && <a className="underline" href={mapsLink(s.lat, s.lng)} target="_blank" rel="noreferrer">map</a>}
                 </li>
               ))}
@@ -295,8 +299,8 @@ export function AlertsOptIn() {
   const [on, setOn] = useState<boolean | null>(null)
   const [err, setErr] = useState('')
   useEffect(() => { alertsOn().then(setOn) }, [])
-  if (!pushSupported()) return <p className="text-xs text-muted-foreground">This browser can't receive leave-time alerts; keep the app open instead.</p>
-  if (on) return <p className="text-xs text-muted-foreground">Alerts are on: 30 and 15 min before leave time, at it, if you're late, and for any SOS.</p>
+  if (!pushSupported()) return <p className="text-xs text-muted-foreground">This browser can’t receive leave-time alerts; keep the app open instead.</p>
+  if (on) return <p className="text-xs text-muted-foreground">Alerts are on: 30 and 15 min before leave time, at it, if you’re late, and for any SOS.</p>
   return (
     <div className="grid gap-1">
       <Button variant="secondary" onClick={() => turnOnAlerts().then(() => setOn(true), (e: Error) => setErr(e.message))}>Turn on leave-time alerts</Button>
