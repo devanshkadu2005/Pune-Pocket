@@ -15,6 +15,7 @@ alter default privileges in schema public grant all on tables to authenticated;
 \i /s/migrations/0007_phase6_learning.sql
 \i /s/migrations/0008_phase7_evaluation.sql
 \i /s/migrations/0009_break_round2.sql
+\i /s/migrations/0010_advisor_hardening.sql
 \i /s/seed.sql
 do $$ begin assert (select count(*) from places) = 25, 'seed must load 25 places'; end $$;
 delete from places;
