@@ -2,6 +2,8 @@
 fetch function so tests run offline, and each returns None (never raises) when the service is down."""
 from functools import lru_cache
 
+import logging
+
 import httpx
 
 PUNE = (18.52, 73.85)
@@ -53,5 +55,7 @@ def isochrone(lat: float, lng: float, minutes: float, key: str | None, post=None
             return post("https://api.openrouteservice.org/v2/isochrones/driving-car",
                         {"locations": [[lng, lat]], "range": [m * 60], "range_type": "time"}, key)
         return _isochrone_cached(lat, lng, m, key)
-    except Exception:
+    except Exception as e:   # the map falls back to an estimated circle; say why (never the key)
+        body = e.response.text[:200] if isinstance(e, httpx.HTTPStatusError) else ""
+        logging.getLogger("uvicorn.error").warning("ORS isochrone failed: %s %s", type(e).__name__, body)
         return None
