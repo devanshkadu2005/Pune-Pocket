@@ -111,6 +111,8 @@ Without step 2 the web app opens at the login page, but you can't sign in. Alert
 | `data/` | Collected datasets + data dictionary | everyone |
 | `docs/` | Architecture, timeline, guide note, free-tier checklist | |
 
+Devansh Kadu built the working app and hosts it on Render.
+
 AI wrote much of this code; every change is reviewed and tested by the team.
 
 ## Credits and data sources
