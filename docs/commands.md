@@ -51,5 +51,4 @@ psql "$DB_URL" -v api_url=https://<api> -f supabase/deploy/alerts_cron.sql
 ## Other documents
 
 - [PROGRESS.md](PROGRESS.md): what is built and how each part was checked
-- [WHAT-WE-NEED.md](WHAT-WE-NEED.md): keys, accounts and data, and where each goes
 - [data/README.md](../data/README.md): columns of every data file

@@ -394,7 +394,7 @@
         // If enabled, it will allow the user to successfully authenticate when the provider does not return an email address.
         "email_optional": false
       },
-      // [N1] "Continue with Google" (docs/WHAT-WE-NEED.md). Put the two values in supabase/.env, set
+      // [N1] "Continue with Google". Put the two values in supabase/.env, set
       // "enabled" to true, then `npx supabase stop` and `npx supabase start`.
       "google": {
         "enabled": false,

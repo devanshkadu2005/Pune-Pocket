@@ -2,7 +2,7 @@
 
 A phone-friendly web app for hostel students to plan a group outing in Pune, get back before curfew and split the bill.
 
-VIDEO_URL_HERE
+https://github.com/user-attachments/assets/9de8bafc-e73d-4ede-81da-f106351e6912
 
 <p>
   <img src="docs/plan.png" width="300" alt="Evening plan with two stops, rides between them and the latest time to leave">
