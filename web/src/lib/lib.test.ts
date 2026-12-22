@@ -17,7 +17,7 @@ describe('money', () => {
     expect(extras.total).toBe(275)
   })
   it('parses UPI screenshots', () => {
-    expect(parseUpi('Paid to Shrutika Patil\n₹1,250.50\nPayment successful')).toEqual({ amount: 1250.5, payee: 'Shrutika Patil' })
+    expect(parseUpi('Paid to Asha Rao\n₹1,250.50\nPayment successful')).toEqual({ amount: 1250.5, payee: 'Asha Rao' })
     expect(parseUpi('nothing')).toEqual({ amount: null, payee: null })
   })
   it('settles balances to zero with few payments', () => {

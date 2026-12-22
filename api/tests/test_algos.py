@@ -69,7 +69,7 @@ def test_bill_parse_and_split():
 
 
 def test_upi_parse():
-    assert parse_upi("Paid to Shrutika Patil\n₹1,250.50\nPayment successful") == (1250.5, "Shrutika Patil")
+    assert parse_upi("Paid to Asha Rao\n₹1,250.50\nPayment successful") == (1250.5, "Asha Rao")
     assert parse_upi("nothing here") == (None, None)
 
 

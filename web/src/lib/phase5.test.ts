@@ -36,7 +36,7 @@ describe('splits', () => {
 
 describe('UPI OCR misreads', () => {
   it('recovers a ₹ sign read as 3 or dropped, keeps real amounts and ignores transaction ids', () => {
-    expect(parseUpi('Payment successful\nPaid to Shrutika Patil\n31,250.50\n\nUPI transaction ID 3141').amount).toBe(1250.5)
+    expect(parseUpi('Payment successful\nPaid to Asha Rao\n31,250.50\n\nUPI transaction ID 3141').amount).toBe(1250.5)
     expect(parseUpi('Paid to Ravi\n450.00\nUPI Ref 402817364512').amount).toBe(450)
     expect(parseUpi('Paid to Ravi\n%1,200\n').amount).toBe(1200)
     expect(parseUpi('Paid to Hostel mess\n12,500.00').amount).toBe(12500)
