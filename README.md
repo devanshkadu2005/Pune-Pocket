@@ -23,7 +23,7 @@ The video and screenshots use made-up people. The web app and the planning servi
 
 ### Not finished yet
 
-- The team's data has not been collected, so the CSV files in `data/` have headings only. Fares use placeholder rates, and travel times are estimated from distance. The app labels these as estimates.
+- The real-world data has not been collected, so the CSV files in `data/` have headings only. Fares use placeholder rates, and travel times are estimated from distance. The app labels these as estimates.
 - The 25 places have approximate coordinates and are marked unverified. They have no opening hours or prices yet. The one hostel is a placeholder.
 - Fare accuracy, trip-time accuracy and bill scanning have not been measured on real data. [docs/RESULTS.md](docs/RESULTS.md) lists what is still missing.
 - Alerts have not been tested on a real phone.
@@ -103,19 +103,19 @@ You need Python 3.13 or newer, Node 24 and Docker Desktop. Run each step from th
 
 Without step 2 the web app opens at the login page, but you can't sign in. Alerts, test friends, evaluation and deployment are covered in [docs/commands.md](docs/commands.md).
 
-## Who built what
+## My role
 
-| Folder | What | Owner |
-| --- | --- | --- |
-| `web/` | React + Vite + TypeScript + Tailwind + shadcn/ui | Shubham, Shrutika |
-| `api/` | Python FastAPI logic service: planner, fares, risk, settle-up | Shreyash, Shruti |
-| `supabase/` | Database tables, row-level security, seed data, RLS tests | Shreyash |
-| `data/` | Collected datasets + data dictionary | everyone |
-| `docs/` | Architecture, timeline, guide note, free-tier checklist | |
+This is a solo project by Devansh Kadu. I built the app and host it on Render. AI wrote much of the code; I review and test every change.
 
-Devansh Kadu built the working app and hosts it on Render.
+## Folders
 
-AI wrote much of this code; every change is reviewed and tested by the team.
+| Folder | What |
+| --- | --- |
+| `web/` | React + Vite + TypeScript + Tailwind + shadcn/ui |
+| `api/` | Python FastAPI logic service: planner, fares, risk, settle-up |
+| `supabase/` | Database tables, row-level security, seed data, RLS tests |
+| `data/` | Empty data sheets + data dictionary |
+| `docs/` | Architecture, timeline, guide note, free-tier checklist |
 
 ## Credits and data sources
 

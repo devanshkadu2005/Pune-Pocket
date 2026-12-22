@@ -7,7 +7,7 @@
 - [ ] Novelty: curfew-aware planning, hidden group budgets, curfew map, model trained on data collected in Pune.
 - [ ] Results: paste docs/RESULTS.md tables (re-run `python -m pocket.evaluate` after data collection) with charts. Report the real numbers, whatever they are.
 - [ ] Note what changed from the plan: talk-to-plan runs on the phone (no Gemini), so no personal text leaves the device.
-- [ ] AI use: "AI helped write code; every output was reviewed and tested by the team."
+- [ ] AI use: "AI helped write code; every output was reviewed and tested by me."
 - [ ] Future scope: learn the rain penalty from monsoon data, more cities, a warden dashboard.
 - [ ] Hindi/Marathi text checked by a native speaker (web/src/lib/i18n.ts).
 - [ ] Field test log filled (docs/field-test.md), survey charts added.
