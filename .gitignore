@@ -12,3 +12,6 @@ supabase/.branches/
 
 # design tooling working files (Hallmark before/after records, rotation log)
 .hallmark/
+
+# OCR language file that Tesseract downloads when web/scripts/eval-ocr.ts runs
+*.traineddata
