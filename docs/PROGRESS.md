@@ -34,7 +34,7 @@
 | Profile created on signup (trigger) | done | was missing; found by the live test |
 | Seed: 1 placeholder hostel, 25 places (approx. coordinates, no hours/prices, `verified = false`) | done | stub test asserts 25 places |
 | Data templates + data dictionary | done | `data/*.csv`, `data/README.md` |
-| CI: api tests, web lint/test/build, DB RLS test | written, **not run yet** (no GitHub remote) | `.github/workflows/ci.yml` |
+| CI: api tests, web lint/test/build, DB RLS test | runs on every push | `.github/workflows/ci.yml` |
 | Env examples, .gitignore, README | done | |
 | Missing diagrams (architecture, timeline) | done | `docs/architecture.md` (Mermaid) |
 | Free-tier limits | checklist only, **not verified** | `docs/free-tier-checklist.md` |

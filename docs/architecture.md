@@ -1,6 +1,5 @@
 # Architecture and timeline
 
-Replaces the two embedded diagrams that are missing from the build plan file.
 GitHub renders these Mermaid blocks; for the report, paste them into https://mermaid.live and export PNG.
 
 ## Architecture
@@ -13,10 +12,10 @@ flowchart LR
     SW[Service worker<br/>offline outbox]
   end
   subgraph Supabase["Supabase (Postgres + PostGIS)"]
-    DB[(22 tables<br/>row-level security)]
+    DB[(Tables with<br/>row-level security)]
     RT[Realtime: live room]
-    AUTH[Google login]
-    CRON[pg_cron + Edge Function<br/>scheduled Web Push]
+    AUTH[Email login<br/>Google optional]
+    CRON[pg_cron + pg_net<br/>calls the API every minute]
   end
   subgraph Py["Python FastAPI on Render"]
     PL[Planner · fares · risk<br/>settle-up · recommendations]
@@ -24,16 +23,15 @@ flowchart LR
   GH[GitHub Actions<br/>tests on push · weekly retrain]
   ORS[OpenRouteService<br/>routes + isochrones]
   OM[Open-Meteo<br/>weather]
-  GEM[Gemini<br/>talk-to-plan, optional]
 
   UI <--> DB
   UI <--> RT
   UI --> AUTH
   UI --> PL
-  CRON -. push .-> UI
+  CRON --> PL
+  PL -. Web Push .-> UI
   PL --> ORS
   PL --> OM
-  PL --> GEM
   PL <--> DB
   GH --> PL
   GH --> DB
