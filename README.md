@@ -2,6 +2,8 @@
 
 A phone-friendly web app for hostel students to plan a group outing in Pune, get back before curfew and split the bill.
 
+[Live site](https://pune-pocket-web.onrender.com) (you need an account to sign in)
+
 https://github.com/user-attachments/assets/9de8bafc-e73d-4ede-81da-f106351e6912
 
 <p>
